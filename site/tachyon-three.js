@@ -11,13 +11,15 @@ var pack = (r, g, b, a = 1) => {
   return (q(r) | q(g) << 8 | q(b) << 16 | Math.min(255, a * 255 + 0.5 | 0) << 24) >>> 0;
 };
 var mul = (a, b, o) => {
-  for (let c = 0; c < 16; c += 4) for (let r = 0; r < 4; r++) o[c + r] = a[r] * b[c] + a[4 + r] * b[c + 1] + a[8 + r] * b[c + 2] + a[12 + r] * b[c + 3];
+  for (let c = 0; c < 16; c += 4)
+    for (let r = 0; r < 4; r++) o[c + r] = a[r] * b[c] + a[4 + r] * b[c + 1] + a[8 + r] * b[c + 2] + a[12 + r] * b[c + 3];
   return o;
 };
 var S3 = [1, 1, 1];
 function split(m, f, k, at = 0) {
   let sx = Math.hypot(m[at], m[at + 1], m[at + 2]), sy = Math.hypot(m[at + 4], m[at + 5], m[at + 6]), sz = Math.hypot(m[at + 8], m[at + 9], m[at + 10]);
-  if (m[at] * (m[at + 5] * m[at + 10] - m[at + 6] * m[at + 9]) - m[at + 4] * (m[at + 1] * m[at + 10] - m[at + 2] * m[at + 9]) + m[at + 8] * (m[at + 1] * m[at + 6] - m[at + 2] * m[at + 5]) < 0) sx = -sx;
+  if (m[at] * (m[at + 5] * m[at + 10] - m[at + 6] * m[at + 9]) - m[at + 4] * (m[at + 1] * m[at + 10] - m[at + 2] * m[at + 9]) + m[at + 8] * (m[at + 1] * m[at + 6] - m[at + 2] * m[at + 5]) < 0)
+    sx = -sx;
   const ix = sx ? 1 / sx : 0, iy = sy ? 1 / sy : 0, iz = sz ? 1 / sz : 0, a = m[at] * ix, b = m[at + 1] * ix, c = m[at + 2] * ix, d = m[at + 4] * iy, e = m[at + 5] * iy, g = m[at + 6] * iy, h = m[at + 8] * iz, i = m[at + 9] * iz, j = m[at + 10] * iz, t = a + e + j;
   let x, y, z, w, s;
   if (t > 0) {
@@ -70,16 +72,99 @@ var TachyonRenderer = class {
   constructor(o = {}) {
     const c = this.domElement = o.canvas || document.createElement("canvas");
     c.style.display ||= "block";
-    Object.assign(this, { o, isTachyonRenderer: true, autoClear: true, autoClearColor: true, autoClearDepth: true, autoClearStencil: true, sortObjects: true, clippingPlanes: [], localClippingEnabled: false, toneMapping: 0, toneMappingExposure: 1, outputColorSpace: "srgb", transmissionResolutionScale: 1, debug: { checkShaderErrors: true, onShaderError: null }, notes: /* @__PURE__ */ new Map(), recs: /* @__PURE__ */ new Map(), geos: /* @__PURE__ */ new WeakMap(), shared: /* @__PURE__ */ new Map(), mats: /* @__PURE__ */ new WeakMap(), texs: /* @__PURE__ */ new WeakMap(), lamps: /* @__PURE__ */ new Map(), tick: 0, target: null, clear_: [0, 0, 0, o.alpha ? 0 : 1], pr: 1, size: [c.width || 300, c.height || 150] });
+    Object.assign(this, {
+      o,
+      isTachyonRenderer: true,
+      autoClear: true,
+      autoClearColor: true,
+      autoClearDepth: true,
+      autoClearStencil: true,
+      sortObjects: true,
+      clippingPlanes: [],
+      localClippingEnabled: false,
+      toneMapping: 0,
+      toneMappingExposure: 1,
+      outputColorSpace: "srgb",
+      transmissionResolutionScale: 1,
+      debug: { checkShaderErrors: true, onShaderError: null },
+      notes: /* @__PURE__ */ new Map(),
+      recs: /* @__PURE__ */ new Map(),
+      geos: /* @__PURE__ */ new WeakMap(),
+      shared: /* @__PURE__ */ new Map(),
+      mats: /* @__PURE__ */ new WeakMap(),
+      texs: /* @__PURE__ */ new WeakMap(),
+      lamps: /* @__PURE__ */ new Map(),
+      tick: 0,
+      target: null,
+      clear_: [0, 0, 0, o.alpha ? 0 : 1],
+      pr: 1,
+      size: [c.width || 300, c.height || 150]
+    });
     this.shadowMap = { enabled: false, autoUpdate: true, needsUpdate: false, type: 1 };
-    this.info = { memory: { geometries: 0, textures: 0 }, render: { frame: 0, calls: 0, triangles: 0, points: 0, lines: 0 }, programs: [], autoReset: true, reset: none };
+    this.info = {
+      memory: { geometries: 0, textures: 0 },
+      render: { frame: 0, calls: 0, triangles: 0, points: 0, lines: 0 },
+      programs: [],
+      autoReset: true,
+      reset: none
+    };
     const yes = () => true;
-    this.capabilities = { isWebGL2: true, precision: "highp", maxTextures: 16, maxVertexTextures: 16, maxTextureSize: 4096, maxCubemapSize: 4096, maxAttributes: 16, maxSamples: 4, logarithmicDepthBuffer: false, reversedDepthBuffer: false, getMaxAnisotropy: () => 8, getMaxPrecision: (p) => p, textureFormatReadable: yes, textureTypeReadable: yes };
+    this.capabilities = {
+      isWebGL2: true,
+      precision: "highp",
+      maxTextures: 16,
+      maxVertexTextures: 16,
+      maxTextureSize: 4096,
+      maxCubemapSize: 4096,
+      maxAttributes: 16,
+      maxSamples: 4,
+      logarithmicDepthBuffer: false,
+      reversedDepthBuffer: false,
+      getMaxAnisotropy: () => 8,
+      getMaxPrecision: (p) => p,
+      textureFormatReadable: yes,
+      textureTypeReadable: yes
+    };
     this.extensions = { has: () => false, get: () => null, init: none };
     this.properties = { get: () => ({}), remove: none, update: none, dispose: none, has: () => false };
-    this.state = { buffers: { color: { setMask: none, setClear: none, setLocked: none }, depth: { setTest: none, setMask: none, setFunc: none, setClear: none, setLocked: none, getReversed: () => false }, stencil: { setTest: none, setMask: none, setFunc: none, setOp: none } }, enable: none, disable: none, reset: none, viewport: none, scissor: none };
-    this.xr = { enabled: false, isPresenting: false, addEventListener: none, removeEventListener: none, dispatchEvent: none, setAnimationLoop: none, setSession: async () => this.note("VR and AR"), getSession: () => null, getController: () => ({ addEventListener: none, removeEventListener: none, add: none }), getControllerGrip: () => ({ add: none }), setReferenceSpaceType: none, getCamera: () => null, updateCamera: none, dispose: none };
-    this.ready = T.create({ canvas: c, start: false, backend: o.backend || "auto", quality: o.quality || "auto", transparent: !!o.alpha, sky: void 0, msaa: o.antialias === false ? 1 : void 0, ...o.tachyon || {} }).then((app) => {
+    this.state = {
+      buffers: {
+        color: { setMask: none, setClear: none, setLocked: none },
+        depth: { setTest: none, setMask: none, setFunc: none, setClear: none, setLocked: none, getReversed: () => false },
+        stencil: { setTest: none, setMask: none, setFunc: none, setOp: none }
+      },
+      enable: none,
+      disable: none,
+      reset: none,
+      viewport: none,
+      scissor: none
+    };
+    this.xr = {
+      enabled: false,
+      isPresenting: false,
+      addEventListener: none,
+      removeEventListener: none,
+      dispatchEvent: none,
+      setAnimationLoop: none,
+      setSession: async () => this.note("VR and AR"),
+      getSession: () => null,
+      getController: () => ({ addEventListener: none, removeEventListener: none, add: none }),
+      getControllerGrip: () => ({ add: none }),
+      setReferenceSpaceType: none,
+      getCamera: () => null,
+      updateCamera: none,
+      dispose: none
+    };
+    this.ready = T.create({
+      canvas: c,
+      start: false,
+      backend: o.backend || "auto",
+      quality: o.quality || "auto",
+      transparent: !!o.alpha,
+      sky: void 0,
+      msaa: o.antialias === false ? 1 : void 0,
+      ...o.tachyon || {}
+    }).then((app) => {
       this.app = app;
       app.input.destroy();
       app.camera.update = none;
@@ -234,7 +319,13 @@ var TachyonRenderer = class {
     this.note("Reading pixels back from a render target");
   }
   getContext() {
-    return { getExtension: () => null, getContextAttributes: () => ({ alpha: !!this.o.alpha, antialias: true }), getParameter: () => 0, isContextLost: () => false, canvas: this.domElement };
+    return {
+      getExtension: () => null,
+      getContextAttributes: () => ({ alpha: !!this.o.alpha, antialias: true }),
+      getParameter: () => 0,
+      isContextLost: () => false,
+      canvas: this.domElement
+    };
   }
   getContextAttributes() {
     return { alpha: !!this.o.alpha, antialias: true, xrCompatible: false };
@@ -385,10 +476,11 @@ var TachyonRenderer = class {
         this.recs.delete(o);
       }
     }
-    for (const [o, l] of this.lamps) if (l.seen !== this.tick) {
-      l.l.remove();
-      this.lamps.delete(o);
-    }
+    for (const [o, l] of this.lamps)
+      if (l.seen !== this.tick) {
+        l.l.remove();
+        this.lamps.delete(o);
+      }
     void W;
   }
   inScene(o) {
@@ -402,7 +494,18 @@ var TachyonRenderer = class {
     const W = this.app.world, im = t.image ?? t.source?.data;
     if (!r) {
       const wrap = { 1e3: "repeat", 1001: "clamp", 1002: "mirror" }[t.wrapS] || "clamp";
-      r = { x: W.addTexture({ data: new Uint8Array(data ? [128, 128, 255, 255] : [160, 160, 160, 255]), width: 1, height: 1 }, { data: data || t.colorSpace === "" && !data ? data : false, wrap, pixel: t.magFilter === 1003, mips: t.generateMipmaps !== false && t.minFilter !== 1006 && t.minFilter !== 1003 }), v: -1 };
+      r = {
+        x: W.addTexture(
+          { data: new Uint8Array(data ? [128, 128, 255, 255] : [160, 160, 160, 255]), width: 1, height: 1 },
+          {
+            data: data || t.colorSpace === "" && !data ? data : false,
+            wrap,
+            pixel: t.magFilter === 1003,
+            mips: t.generateMipmaps !== false && t.minFilter !== 1006 && t.minFilter !== 1003
+          }
+        ),
+        v: -1
+      };
       this.texs.set(t, r);
       t.addEventListener?.("dispose", () => {
         W.dropTexture(r.x);
@@ -425,10 +528,11 @@ var TachyonRenderer = class {
       if (!(d instanceof Uint8Array || d instanceof Uint8ClampedArray) || ch !== 4) {
         o = new Uint8Array(n * 4);
         const top = d instanceof Uint16Array ? null : 1;
-        for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) {
-          const v = c < ch ? d[i * ch + c] : c === 3 ? 255 : ch === 1 ? d[i * ch] : 0;
-          o[i * 4 + c] = d instanceof Float32Array ? srgb(Math.min(1, v)) * 255 : top ? v : v / 257;
-        }
+        for (let i = 0; i < n; i++)
+          for (let c = 0; c < 4; c++) {
+            const v = c < ch ? d[i * ch + c] : c === 3 ? 255 : ch === 1 ? d[i * ch] : 0;
+            o[i * 4 + c] = d instanceof Float32Array ? srgb(Math.min(1, v)) * 255 : top ? v : v / 257;
+          }
       }
       W.setTexture(r.x, { data: new Uint8Array(o.buffer, o.byteOffset, o.byteLength), width: im.width, height: im.height });
       r.data = true;
@@ -468,14 +572,45 @@ var TachyonRenderer = class {
     }
     const q = r[kind] ||= { n: [], t: [], x: null };
     q.seen = this.tick;
-    const n = q.n, t = q.t, c = m.color, e = m.emissive, L = [c ? c.r : 1, c ? c.g : 1, c ? c.b : 1, m.opacity, m.transparent ? 1 : 0, m.alphaTest, m.side, m.roughness ?? -1, m.metalness ?? 0, e ? e.r : 0, e ? e.g : 0, e ? e.b : 0, m.emissiveIntensity ?? 1, m.normalScale?.x ?? 1, m.aoMapIntensity ?? 1, m.clearcoat ?? 0, m.clearcoatRoughness ?? 0, m.transmission ?? 0, m.shininess ?? 0, m.map?.repeat.x ?? 1, m.map?.repeat.y ?? 1, m.map?.offset.x ?? 0, m.map?.offset.y ?? 0, m.envMapIntensity ?? 1, m.version], X = [m.map || m.matcap, m.normalMap || m.bumpMap && null, m.roughnessMap || m.metalnessMap, m.emissiveMap, m.aoMap, m.alphaMap];
+    const n = q.n, t = q.t, c = m.color, e = m.emissive, L = [
+      c ? c.r : 1,
+      c ? c.g : 1,
+      c ? c.b : 1,
+      m.opacity,
+      m.transparent ? 1 : 0,
+      m.alphaTest,
+      m.side,
+      m.roughness ?? -1,
+      m.metalness ?? 0,
+      e ? e.r : 0,
+      e ? e.g : 0,
+      e ? e.b : 0,
+      m.emissiveIntensity ?? 1,
+      m.normalScale?.x ?? 1,
+      m.aoMapIntensity ?? 1,
+      m.clearcoat ?? 0,
+      m.clearcoatRoughness ?? 0,
+      m.transmission ?? 0,
+      m.shininess ?? 0,
+      m.map?.repeat.x ?? 1,
+      m.map?.repeat.y ?? 1,
+      m.map?.offset.x ?? 0,
+      m.map?.offset.y ?? 0,
+      m.envMapIntensity ?? 1,
+      m.version
+    ], X = [m.map || m.matcap, m.normalMap || m.bumpMap && null, m.roughnessMap || m.metalnessMap, m.emissiveMap, m.aoMap, m.alphaMap];
     for (const y of X) if (y) this.tex(y, y !== m.map && y !== m.emissiveMap && y !== m.matcap);
     if (q.x && L.every((v, i) => v === n[i]) && X.every((v, i) => v === t[i])) return q.x;
     q.n = L;
     q.t = X;
     const type = m.type, odd = m.isShaderMaterial || m.isRawShaderMaterial || m.isNodeMaterial;
-    if (odd) this.note("A hand-written shader (" + (m.name || type) + ")", "is drawn in a plain colour: write it as a Tachyon surface function instead");
-    if (m.onBeforeCompile && Object.hasOwn(m, "onBeforeCompile")) this.note("Changes to built-in shaders (onBeforeCompile)", "are left out");
+    if (odd)
+      this.note(
+        "A hand-written shader (" + (m.name || type) + ")",
+        "is drawn in a plain colour: write it as a Tachyon surface function instead"
+      );
+    if (m.onBeforeCompile && Object.hasOwn(m, "onBeforeCompile"))
+      this.note("Changes to built-in shaders (onBeforeCompile)", "are left out");
     if (m.wireframe) this.note("Wireframe materials", "are drawn solid");
     if (m.displacementMap) this.note("Displacement maps");
     if (m.bumpMap) this.note("Bump maps", "are left out: normal maps work");
@@ -485,7 +620,30 @@ var TachyonRenderer = class {
     if (m.clippingPlanes?.length) this.note("Clipping planes");
     if (m.stencilWrite) this.note("Stencil effects");
     const u = odd ? m.uniforms || {} : {}, uc = Object.values(u).find((z2) => z2?.value?.isColor)?.value, basic = m.isMeshBasicMaterial || m.isSpriteMaterial || odd || m.isMeshMatcapMaterial || m.isMeshNormalMaterial || m.isMeshDepthMaterial, glassy = (m.transmission || 0) > 0, a = glassy ? Math.min(m.opacity, 1 - m.transmission * 0.8) : m.opacity, see = (m.transparent || glassy) && !m.alphaHash, fy = !m.map || m.map.flipY !== false, map = this.tex(m.map || m.matcap && null);
-    const p = { color: uc ? SR(uc) : SR(c || { r: 1, g: 1, b: 1 }), alpha: see ? a : 1, see: !!see, cut: m.alphaTest > 0 ? m.alphaTest : 0, sides: m.side === 2 || kind === "back" ? 2 : 1, unlit: !!basic, rough: m.roughness ?? (m.isMeshPhongMaterial ? Math.sqrt(2 / (m.shininess + 2)) : m.isMeshLambertMaterial || m.isMeshToonMaterial ? 1 : 1), metal: m.metalness ?? 0, toon: m.isMeshToonMaterial ? 1 : 0, map, normalMap: this.tex(m.normalMap, true), bump: m.normalScale?.x ?? 1, roughMap: this.tex(m.roughnessMap || m.metalnessMap, true), glow: e && (e.r || e.g || e.b) ? SR(e).slice(0, 3) : null, glowPower: m.emissiveIntensity ?? 1, glowMap: this.tex(m.emissiveMap), aoMap: this.tex(m.aoMap, true), ao: m.aoMapIntensity ?? 1, coat: m.clearcoat || 0, coatRough: m.clearcoatRoughness || 0.08, wet: 0, flat: !glassy };
+    const p = {
+      color: uc ? SR(uc) : SR(c || { r: 1, g: 1, b: 1 }),
+      alpha: see ? a : 1,
+      see: !!see,
+      cut: m.alphaTest > 0 ? m.alphaTest : 0,
+      sides: m.side === 2 || kind === "back" ? 2 : 1,
+      unlit: !!basic,
+      rough: m.roughness ?? (m.isMeshPhongMaterial ? Math.sqrt(2 / (m.shininess + 2)) : m.isMeshLambertMaterial || m.isMeshToonMaterial ? 1 : 1),
+      metal: m.metalness ?? 0,
+      toon: m.isMeshToonMaterial ? 1 : 0,
+      map,
+      normalMap: this.tex(m.normalMap, true),
+      bump: m.normalScale?.x ?? 1,
+      roughMap: this.tex(m.roughnessMap || m.metalnessMap, true),
+      glow: e && (e.r || e.g || e.b) ? SR(e).slice(0, 3) : null,
+      glowPower: m.emissiveIntensity ?? 1,
+      glowMap: this.tex(m.emissiveMap),
+      aoMap: this.tex(m.aoMap, true),
+      ao: m.aoMapIntensity ?? 1,
+      coat: m.clearcoat || 0,
+      coatRough: m.clearcoatRoughness || 0.08,
+      wet: 0,
+      flat: !glassy
+    };
     const rp = m.map ? [m.map.repeat.x, m.map.repeat.y] : [1, 1], of = m.map ? [m.map.offset.x, m.map.offset.y] : [0, 0];
     p.tile = fy ? [rp[0], -rp[1]] : rp;
     p.offset = fy ? [of[0], 1 - of[1]] : of;
@@ -499,11 +657,13 @@ var TachyonRenderer = class {
     if (!P) return null;
     let r = this.geos.get(g);
     const bits = (m.vertexColors ? 1 : 0) | (m.flatShading ? 2 : 0) | (m.side === 1 ? 4 : 0) | (skinned ? 8 : 0), A = g.attributes;
-    if (r && !group && r.quick && r.quick[bits] && r.pv === P.version && r.iv === (g.index ? g.index.version : 0) && r.nv === (A.normal ? A.normal.version : 0) && r.uv === (A.uv ? A.uv.version : 0) && r.cv === (A.color ? A.color.version : 0) && r.d0 === g.drawRange.start && r.d1 === g.drawRange.count && !P.data) return r.quick[bits];
+    if (r && !group && r.quick && r.quick[bits] && r.pv === P.version && r.iv === (g.index ? g.index.version : 0) && r.nv === (A.normal ? A.normal.version : 0) && r.uv === (A.uv ? A.uv.version : 0) && r.cv === (A.color ? A.color.version : 0) && r.d0 === g.drawRange.start && r.d1 === g.drawRange.count && !P.data)
+      return r.quick[bits];
     const x = this.shape_(g, m, group, skinned);
     r = this.geos.get(g);
     if (!group && x) {
-      if (r.pv !== P.version || r.iv !== (g.index ? g.index.version : 0) || r.d0 !== g.drawRange.start || r.d1 !== g.drawRange.count || r.nv !== (A.normal ? A.normal.version : 0) || r.uv !== (A.uv ? A.uv.version : 0) || r.cv !== (A.color ? A.color.version : 0)) r.quick = [];
+      if (r.pv !== P.version || r.iv !== (g.index ? g.index.version : 0) || r.d0 !== g.drawRange.start || r.d1 !== g.drawRange.count || r.nv !== (A.normal ? A.normal.version : 0) || r.uv !== (A.uv ? A.uv.version : 0) || r.cv !== (A.color ? A.color.version : 0))
+        r.quick = [];
       (r.quick ||= [])[bits] = x;
       r.pv = P.version;
       r.iv = g.index ? g.index.version : 0;
@@ -547,11 +707,12 @@ var TachyonRenderer = class {
     const n0 = flat3(g.attributes.normal, 3), uv = flat3(g.attributes.uv, 2), c = colors ? flat3(g.attributes.color, 4) : null, all = g.index ? g.index.array : null, end = Math.min(to, all ? all.length : P.count);
     let i = new Uint32Array(Math.max(0, Math.floor((end - from) / 3)) * 3);
     for (let k = 0; k < i.length; k++) i[k] = all ? all[from + k] : from + k;
-    if (back) for (let k = 0; k < i.length; k += 3) {
-      const t = i[k];
-      i[k] = i[k + 1];
-      i[k + 1] = t;
-    }
+    if (back)
+      for (let k = 0; k < i.length; k += 3) {
+        const t = i[k];
+        i[k] = i[k + 1];
+        i[k + 1] = t;
+      }
     let n = n0;
     if (back && n0) n = n0.map((q) => -q);
     const pr = g.parameters, size = [1, 1, 1];
@@ -632,7 +793,10 @@ var TachyonRenderer = class {
   // ---------- things ----------
   parts(o, skinned) {
     const g = o.geometry, M = this.scene.overrideMaterial || o.material;
-    if (Array.isArray(M)) return g.groups.map((q) => M[q.materialIndex] && M[q.materialIndex].visible !== false ? [this.shape(g, M[q.materialIndex], q, skinned), M[q.materialIndex]] : null).filter((q) => q && q[0]);
+    if (Array.isArray(M))
+      return g.groups.map(
+        (q) => M[q.materialIndex] && M[q.materialIndex].visible !== false ? [this.shape(g, M[q.materialIndex], q, skinned), M[q.materialIndex]] : null
+      ).filter((q) => q && q[0]);
     if (!M || M.visible === false) return [];
     const s = this.shape(g, M, null, skinned);
     return s ? [[s, M]] : [];
@@ -660,21 +824,29 @@ var TachyonRenderer = class {
     }
     const list = this.parts(o, sk);
     if (!r) {
-      r = { e: W.entity(), items: [], m: new Float64Array(16).fill(NaN), seen: 0, off: false, show: (v) => {
-        for (const i of r.items) W.itemFlags(i.i, v ? 1 : 0, v ? 0 : 1);
-      }, free: () => {
-        for (const i of r.items) {
-          W.removeItem(i.i);
-          i.s.uses--;
-          if (i.s.old && !i.s.uses) this.unshape(i.s);
+      r = {
+        e: W.entity(),
+        items: [],
+        m: new Float64Array(16).fill(NaN),
+        seen: 0,
+        off: false,
+        show: (v) => {
+          for (const i of r.items) W.itemFlags(i.i, v ? 1 : 0, v ? 0 : 1);
+        },
+        free: () => {
+          for (const i of r.items) {
+            W.removeItem(i.i);
+            i.s.uses--;
+            if (i.s.old && !i.s.uses) this.unshape(i.s);
+          }
+          W.freeEntity(r.e);
+          if (r.at !== void 0) {
+            W.poses.delete(r.at);
+            W.freeJoints.push({ at: r.at, n: r.J });
+          }
+          r.items = [];
         }
-        W.freeEntity(r.e);
-        if (r.at !== void 0) {
-          W.poses.delete(r.at);
-          W.freeJoints.push({ at: r.at, n: r.J });
-        }
-        r.items = [];
-      } };
+      };
       this.recs.set(o, r);
     }
     r.seen = this.tick;
@@ -715,17 +887,18 @@ var TachyonRenderer = class {
       });
       r.m.fill(NaN);
       if (r.off) r.off = false;
-    } else for (let k = 0; k < list.length; k++) {
-      const m = list[k][1], x = this.mat(m, m.side === 1 ? "back" : ""), i = r.items[k];
-      if (x !== i.x) {
-        i.x = x;
-        W.itemMaterial(i.i, x);
+    } else
+      for (let k = 0; k < list.length; k++) {
+        const m = list[k][1], x = this.mat(m, m.side === 1 ? "back" : ""), i = r.items[k];
+        if (x !== i.x) {
+          i.x = x;
+          W.itemMaterial(i.i, x);
+        }
+        if (cast !== i.cast) {
+          i.cast = cast;
+          W.itemFlags(i.i, cast, cast ^ 2);
+        }
       }
-      if (cast !== i.cast) {
-        i.cast = cast;
-        W.itemFlags(i.i, cast, cast ^ 2);
-      }
-    }
     r.plain = r.items.length === 1;
     const inf = o.morphTargetInfluences;
     if (inf && !sk && inf.length) this.morph(o, r, inf);
@@ -734,10 +907,11 @@ var TachyonRenderer = class {
   place(o, r, same) {
     const W = this.app.world, m = o.matrixWorld.elements, was = r.m;
     let moved = false;
-    for (let k = 0; k < 16; k++) if (was[k] !== m[k]) {
-      moved = true;
-      was[k] = m[k];
-    }
+    for (let k = 0; k < 16; k++)
+      if (was[k] !== m[k]) {
+        moved = true;
+        was[k] = m[k];
+      }
     if (!moved) return;
     const s = split(m, W.xf, r.e * 8);
     W.touch(r.e);
@@ -763,7 +937,12 @@ var TachyonRenderer = class {
     if (!it) return;
     if (!r.own) {
       const M = it.s.mesh;
-      r.own = W.addMesh({ p: flat3(g.attributes.position, 3).slice(), n: g.attributes.normal && flat3(g.attributes.normal, 3).slice(), uv: g.attributes.uv && flat3(g.attributes.uv, 2).slice(), i: M.i.slice(M.lods[0].first, M.lods[0].first + M.lods[0].count) });
+      r.own = W.addMesh({
+        p: flat3(g.attributes.position, 3).slice(),
+        n: g.attributes.normal && flat3(g.attributes.normal, 3).slice(),
+        uv: g.attributes.uv && flat3(g.attributes.uv, 2).slice(),
+        i: M.i.slice(M.lods[0].first, M.lods[0].first + M.lods[0].count)
+      });
       r.own.auto = true;
       for (const q of r.items) {
         W.itemShape(q.i, r.own);
@@ -792,18 +971,30 @@ var TachyonRenderer = class {
     if (!r) {
       W.ents = Math.ceil(W.ents / 64) * 64;
       const first = W.entities(Math.ceil(n / 64) * 64);
-      r = { n, first, seen: 0, off: false, v: -1, cv: -1, count: -1, m: new Float64Array(16).fill(NaN), sets: list.map(([s, m]) => {
-        s.uses++;
-        const x = this.mat(m);
-        return { s, x, a: W.itemsFor(first, n, s.mesh, x, 4294967295, 1 | (o.castShadow ? 2 : 0)) };
-      }), show: (v) => {
-        for (const q of r.sets) for (let i = 0; i < Math.min(n, o.count); i++) W.itemFlags(q.a + i, v ? 1 : 0, v ? 0 : 1);
-      }, free: () => {
-        for (const q of r.sets) {
-          for (let i = 0; i < n; i++) W.removeItem(q.a + i);
-          q.s.uses--;
+      r = {
+        n,
+        first,
+        seen: 0,
+        off: false,
+        v: -1,
+        cv: -1,
+        count: -1,
+        m: new Float64Array(16).fill(NaN),
+        sets: list.map(([s, m]) => {
+          s.uses++;
+          const x = this.mat(m);
+          return { s, x, a: W.itemsFor(first, n, s.mesh, x, 4294967295, 1 | (o.castShadow ? 2 : 0)) };
+        }),
+        show: (v) => {
+          for (const q of r.sets) for (let i = 0; i < Math.min(n, o.count); i++) W.itemFlags(q.a + i, v ? 1 : 0, v ? 0 : 1);
+        },
+        free: () => {
+          for (const q of r.sets) {
+            for (let i = 0; i < n; i++) W.removeItem(q.a + i);
+            q.s.uses--;
+          }
         }
-      } };
+      };
       this.recs.set(o, r);
     }
     r.seen = this.tick;
@@ -816,10 +1007,11 @@ var TachyonRenderer = class {
     }
     const M = o.matrixWorld.elements, was = r.m;
     let moved = r.v !== o.instanceMatrix.version;
-    for (let k = 0; k < 16; k++) if (was[k] !== M[k]) {
-      moved = true;
-      was[k] = M[k];
-    }
+    for (let k = 0; k < 16; k++)
+      if (was[k] !== M[k]) {
+        moved = true;
+        was[k] = M[k];
+      }
     if (r.count !== o.count) {
       for (const q of r.sets) for (let i = 0; i < n; i++) W.itemFlags(q.a + i, i < o.count ? 1 : 0, i < o.count ? 0 : 1);
       r.count = o.count;
@@ -862,10 +1054,16 @@ var TachyonRenderer = class {
     let r = this.recs.get(o);
     if (!r) {
       const mesh = this.card ||= W.addMesh({ ...T.shapes.card(), uv: [0, 1, 1, 1, 0, 0, 1, 0] }), e = W.entity();
-      r = { e, x, i: W.item(e, mesh, x, [1, 1, 1], 4294967295, 0, 1), show: (v) => W.itemFlags(r.i, v ? 1 : 0, v ? 0 : 1), free: () => {
-        W.removeItem(r.i);
-        W.freeEntity(e);
-      } };
+      r = {
+        e,
+        x,
+        i: W.item(e, mesh, x, [1, 1, 1], 4294967295, 0, 1),
+        show: (v) => W.itemFlags(r.i, v ? 1 : 0, v ? 0 : 1),
+        free: () => {
+          W.removeItem(r.i);
+          W.freeEntity(e);
+        }
+      };
       this.recs.set(o, r);
     }
     r.seen = this.tick;
@@ -896,20 +1094,23 @@ var TachyonRenderer = class {
     r.seen = this.tick;
     const M = o.matrixWorld.elements;
     let moved = r.v !== P.version;
-    for (let k = 0; k < 16; k++) if (r.m[k] !== M[k]) {
-      moved = true;
-      r.m[k] = M[k];
-    }
+    for (let k = 0; k < 16; k++)
+      if (r.m[k] !== M[k]) {
+        moved = true;
+        r.m[k] = M[k];
+      }
     if (moved) {
       r.v = P.version;
       const p = flat3(P, 3), w2 = r.w = new Float32Array(p.length);
-      for (let k = 0; k < p.length; k += 3) for (let q = 0; q < 3; q++) w2[k + q] = M[q] * p[k] + M[4 + q] * p[k + 1] + M[8 + q] * p[k + 2] + M[12 + q];
+      for (let k = 0; k < p.length; k += 3)
+        for (let q = 0; q < 3; q++) w2[k + q] = M[q] * p[k] + M[4 + q] * p[k + 1] + M[8 + q] * p[k + 2] + M[12 + q];
     }
     const m = Array.isArray(o.material) ? o.material[0] : o.material, a = m.transparent ? m.opacity : 1, c = pack(m.color.r, m.color.g, m.color.b, a), C = m.vertexColors && o.geometry.attributes.color, w = r.w, I = o.geometry.index?.array, dr = o.geometry.drawRange, n = Math.min(I ? I.length : P.count, dr.start + dr.count), step = o.isLineSegments ? 2 : 1, wide = Math.max(1, m.linewidth || 1), at = (k) => {
       const q = (I ? I[k] : k) * 3;
       return [w[q], w[q + 1], w[q + 2]];
     };
-    for (let k = dr.start; k + 1 < n; k += step) W.line(at(k), at(k + 1), C ? pack(C.getX(I ? I[k] : k), C.getY(I ? I[k] : k), C.getZ(I ? I[k] : k), a) : c, wide);
+    for (let k = dr.start; k + 1 < n; k += step)
+      W.line(at(k), at(k + 1), C ? pack(C.getX(I ? I[k] : k), C.getY(I ? I[k] : k), C.getZ(I ? I[k] : k), a) : c, wide);
     if (o.isLineLoop && n > 2) W.line(at(n - 1), at(dr.start), c, wide);
   }
   points(o) {
@@ -937,12 +1138,19 @@ var TachyonRenderer = class {
         d[k + 5] = h << 16;
         d[k + 6] = h << 16;
       }
-      r = { v: P.version, s: null, m: null, dead: false, show: (v) => {
-        if (r.s) r.s.on = v;
-      }, free: () => {
-        r.dead = true;
-        r.s?.remove();
-      } };
+      r = {
+        v: P.version,
+        s: null,
+        m: null,
+        dead: false,
+        show: (v) => {
+          if (r.s) r.s.on = v;
+        },
+        free: () => {
+          r.dead = true;
+          r.s?.remove();
+        }
+      };
       this.recs.set(o, r);
       this.app.splat({ n, data: d, lo, hi }).then((S) => {
         if (r.dead) S.remove();
@@ -1126,11 +1334,12 @@ function half2(t) {
   const o = new Uint16Array(w * h * 4);
   if (im.data) {
     const d = im.data, c2 = d.length / (w * h), hf = d instanceof Uint16Array, lin = d instanceof Float32Array;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const s = ((t.flipY ? h - 1 - y : y) * w + x) * c2, k = (y * w + x) * 4;
-      for (let q = 0; q < 3; q++) o[k + q] = hf ? d[s + q] : T.half(lin ? d[s + q] : T.toLinear(d[s + q] / 255));
-      o[k + 3] = 15360;
-    }
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const s = ((t.flipY ? h - 1 - y : y) * w + x) * c2, k = (y * w + x) * 4;
+        for (let q = 0; q < 3; q++) o[k + q] = hf ? d[s + q] : T.half(lin ? d[s + q] : T.toLinear(d[s + q] / 255));
+        o[k + 3] = 15360;
+      }
     return { width: w, height: h, half: o };
   }
   const W = Math.min(2048, w), H = Math.round(W * h / w), c = Object.assign(document.createElement("canvas"), { width: W, height: H }), g = c.getContext("2d", { willReadFrequently: true });
@@ -1206,7 +1415,38 @@ function convert(code, o = {}) {
       notes.push({ what: "This is an old-style script", note: 'load it as <script type="module"> so that it can import Tachyon' });
     }
   }
-  for (const [re, what, note] of [[/ShaderMaterial|RawShaderMaterial/, "Hand-written shaders", "are drawn in a plain colour. Rewrite each one as a Tachyon surface function"], [/onBeforeCompile/, "Changes to built-in shaders (onBeforeCompile)", "are left out. A Tachyon surface or shape function does the same job"], [/EffectComposer|UnrealBloomPass|RenderPass/, "Finishing passes (EffectComposer)", "are skipped. Use renderer.look({ bloom: .08, ao: .8 })"], [/WebGLRenderTarget|WebGLCubeRenderTarget|CubeCamera|Reflector|Refractor/, "Drawing into textures", "is left out. renderer.app.eye(), .mirror() and .water() do this"], [/WebXR|\.xr\.|VRButton|ARButton/, "VR and AR", "are not carried over"], [/wireframe\s*:\s*true/, "Wireframe materials", "are drawn solid"], [/setScissor/, "Split screen (setScissor)", "is left out. renderer.app.eye() gives a second view"], [/BatchedMesh/, "BatchedMesh", "is not needed: normal meshes are already joined up for you"], [/displacementMap/, "Displacement maps", "are left out"], [/getContext\(|\.getExtension\(/, "Direct WebGL calls", "do nothing here"], [/KTX2Loader|DDSLoader/, "Compressed textures", "are left out: use .webp or .jpg"], [/@react-three\/fiber/, "React Three Fiber", "takes the renderer as a setting: <Canvas gl={p => new TachyonRenderer(p)}>"], [/AnimationMixer/, "Animation (AnimationMixer)", "keeps working"]]) if (re.test(code)) notes.push({ what, note });
+  for (const [re, what, note] of [
+    [
+      /ShaderMaterial|RawShaderMaterial/,
+      "Hand-written shaders",
+      "are drawn in a plain colour. Rewrite each one as a Tachyon surface function"
+    ],
+    [
+      /onBeforeCompile/,
+      "Changes to built-in shaders (onBeforeCompile)",
+      "are left out. A Tachyon surface or shape function does the same job"
+    ],
+    [
+      /EffectComposer|UnrealBloomPass|RenderPass/,
+      "Finishing passes (EffectComposer)",
+      "are skipped. Use renderer.look({ bloom: .08, ao: .8 })"
+    ],
+    [
+      /WebGLRenderTarget|WebGLCubeRenderTarget|CubeCamera|Reflector|Refractor/,
+      "Drawing into textures",
+      "is left out. renderer.app.eye(), .mirror() and .water() do this"
+    ],
+    [/WebXR|\.xr\.|VRButton|ARButton/, "VR and AR", "are not carried over"],
+    [/wireframe\s*:\s*true/, "Wireframe materials", "are drawn solid"],
+    [/setScissor/, "Split screen (setScissor)", "is left out. renderer.app.eye() gives a second view"],
+    [/BatchedMesh/, "BatchedMesh", "is not needed: normal meshes are already joined up for you"],
+    [/displacementMap/, "Displacement maps", "are left out"],
+    [/getContext\(|\.getExtension\(/, "Direct WebGL calls", "do nothing here"],
+    [/KTX2Loader|DDSLoader/, "Compressed textures", "are left out: use .webp or .jpg"],
+    [/@react-three\/fiber/, "React Three Fiber", "takes the renderer as a setting: <Canvas gl={p => new TachyonRenderer(p)}>"],
+    [/AnimationMixer/, "Animation (AnimationMixer)", "keeps working"]
+  ])
+    if (re.test(code)) notes.push({ what, note });
   return { code: out, changed: n, notes };
 }
 export {

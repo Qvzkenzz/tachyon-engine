@@ -1,30 +1,108 @@
 // Shaders are written once, in a small typed subset of WGSL, and translated to GLSL for the WebGL 2 backend.
 
 // ---------- the bridge ----------
-export function pre(src, defs = {}) { // #if NAME / #if !NAME / #else / #endif
-  const out = [], stack = []; let on = true;
+export function pre(src, defs = {}) {
+  // #if NAME / #if !NAME / #else / #endif
+  const out = [],
+    stack = [];
+  let on = true;
   for (const line of src.split('\n')) {
     const m = /^\s*#(if|else|endif)\s*(!?)\s*(\w*)/.exec(line);
-    if (!m) { if (on) out.push(line); continue; }
-    if (m[1] === 'if') { const c = !!defs[m[3]] !== !!m[2]; stack.push([on, c]); on = on && c; }
-    else if (m[1] === 'else') { const t = stack[stack.length - 1]; on = t[0] && !t[1]; }
-    else on = stack.pop()[0];
+    if (!m) {
+      if (on) out.push(line);
+      continue;
+    }
+    if (m[1] === 'if') {
+      const c = !!defs[m[3]] !== !!m[2];
+      stack.push([on, c]);
+      on = on && c;
+    } else if (m[1] === 'else') {
+      const t = stack[stack.length - 1];
+      on = t[0] && !t[1];
+    } else on = stack.pop()[0];
   }
   return out.join('\n');
 }
-const T = { vec2f: 'vec2', vec3f: 'vec3', vec4f: 'vec4', vec2u: 'uvec2', vec3u: 'uvec3', vec4u: 'uvec4', vec2i: 'ivec2', vec3i: 'ivec3', f32: 'float', u32: 'uint', i32: 'int', mat4x4f: 'mat4', mat3x3f: 'mat3', dpdx: 'dFdx', dpdy: 'dFdy', inverseSqrt: 'inversesqrt', atan2: 'atan' };
+const T = {
+  vec2f: 'vec2',
+  vec3f: 'vec3',
+  vec4f: 'vec4',
+  vec2u: 'uvec2',
+  vec3u: 'uvec3',
+  vec4u: 'uvec4',
+  vec2i: 'ivec2',
+  vec3i: 'ivec3',
+  f32: 'float',
+  u32: 'uint',
+  i32: 'int',
+  mat4x4f: 'mat4',
+  mat3x3f: 'mat3',
+  dpdx: 'dFdx',
+  dpdy: 'dFdy',
+  inverseSqrt: 'inversesqrt',
+  atan2: 'atan',
+};
 export function toGLSL(src) {
   return src
-    .replace(/struct (\w+) \{([^}]*)\};/g, (_, n, b) => `struct ${n} {${b.split(',').map(f => f.trim()).filter(Boolean).map(f => { const [k, t] = f.split(':'); return ` ${t.trim()} ${k.trim()};`; }).join('')} };`)
-    .replace(/\bfn (\w+)\(([^)]*)\)\s*(?:->\s*(\w+))?\s*\{/g, (_, n, a, r) => `${r || 'void'} ${n}(${a.split(',').map(p => p.trim()).filter(Boolean).map(p => { const [k, t] = p.split(':'); return `${t.trim()} ${k.trim()}`; }).join(', ')}) {`)
-    .replace(/\bconst (\w+): (\w+)/g, 'const $2 $1').replace(/\b(?:let|var) (\w+): (\w+)/g, '$2 $1')
+    .replace(
+      /struct (\w+) \{([^}]*)\};/g,
+      (_, n, b) =>
+        `struct ${n} {${b
+          .split(',')
+          .map(f => f.trim())
+          .filter(Boolean)
+          .map(f => {
+            const [k, t] = f.split(':');
+            return ` ${t.trim()} ${k.trim()};`;
+          })
+          .join('')} };`,
+    )
+    .replace(
+      /\bfn (\w+)\(([^)]*)\)\s*(?:->\s*(\w+))?\s*\{/g,
+      (_, n, a, r) =>
+        `${r || 'void'} ${n}(${a
+          .split(',')
+          .map(p => p.trim())
+          .filter(Boolean)
+          .map(p => {
+            const [k, t] = p.split(':');
+            return `${t.trim()} ${k.trim()}`;
+          })
+          .join(', ')}) {`,
+    )
+    .replace(/\bconst (\w+): (\w+)/g, 'const $2 $1')
+    .replace(/\b(?:let|var) (\w+): (\w+)/g, '$2 $1')
     .replace(/\b(vec[234][fui]|[fui]32|mat[34]x[34]f|dpdx|dpdy|inverseSqrt|atan2)\b/g, m => T[m]);
 }
 
 // ---------- shared uniforms ----------
-export const FIELDS = ['cam', 'right', 'up', 'fwd', 'sunDir', 'sunCol', 'fogCol', 'fog', 'misc', 'env', 'light', 'splits', 'shadow', 'texels', 'look', 'grade', 'wind', 'air', 'gi0', 'gi1', 'gi2', 'clip'];
+export const FIELDS = [
+  'cam',
+  'right',
+  'up',
+  'fwd',
+  'sunDir',
+  'sunCol',
+  'fogCol',
+  'fog',
+  'misc',
+  'env',
+  'light',
+  'splits',
+  'shadow',
+  'texels',
+  'look',
+  'grade',
+  'wind',
+  'air',
+  'gi0',
+  'gi1',
+  'gi2',
+  'clip',
+];
 export const FRAME_FLOATS = 16 + FIELDS.length * 4 + 128; // vp, fields, 8 shadow matrices
-export const AT = Object.fromEntries(FIELDS.map((f, i) => [f, 16 + i * 4])); AT.shadowVP = 16 + FIELDS.length * 4;
+export const AT = Object.fromEntries(FIELDS.map((f, i) => [f, 16 + i * 4]));
+AT.shadowVP = 16 + FIELDS.length * 4;
 const FRAME_WGSL = `struct Frame { vp: mat4x4f, ${FIELDS.map(f => f + ': vec4f').join(', ')}, shadowVP: array<mat4x4f, 8> };`;
 const FRAME_GLSL = `layout(std140) uniform Frame { mat4 vp; ${FIELDS.map(f => `vec4 ${f};`).join(' ')} mat4 shadowVP[8]; } F;`;
 
@@ -33,7 +111,7 @@ const SKY_WGSL = `struct Sky { ${SKY_FIELDS.map(f => f + ': vec4f').join(', ')} 
 const SKY_GLSL = `layout(std140) uniform Sky { ${SKY_FIELDS.map(f => `vec4 ${f};`).join(' ')} } S;`;
 
 // ---------- code used by both languages ----------
-export const BASE = /* wgsl */`
+export const BASE = /* wgsl */ `
 const PI: f32 = 3.14159265;
 fn sat(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn pow5(x: f32) -> f32 { let y: f32 = x * x; return y * y * x; }
@@ -48,7 +126,7 @@ fn noise(p: vec3f) -> f32 {
 fn ign(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))); }
 `;
 
-export const TONE = /* wgsl */`
+export const TONE = /* wgsl */ `
 fn toneMap(x: vec3f, kind: f32) -> vec3f {
   if (kind < 0.5) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3f(0.0), vec3f(1.0)); }
   if (kind < 1.5) { // AgX
@@ -83,7 +161,7 @@ fn display(c0: vec3f) -> vec3f {
 `;
 
 // Vertex work: transforms, skinning, custom shape functions.
-export const VERTEX = /* wgsl */`
+export const VERTEX = /* wgsl */ `
 struct VO { clip: vec4f, world: vec3f, n: vec3f, uv: vec2f, col: vec4f, mat: u32, id: u32 };
 fn oct(e: vec2f) -> vec3f {
   var v: vec3f = vec3f(e.x, e.y, 1.0 - abs(e.x) - abs(e.y)); let t: f32 = max(-v.z, 0.0);
@@ -142,7 +220,7 @@ fn vertex(p0: vec3f, no: vec2f, uv: vec2f, col: vec4f, id: u32) -> VO {
 }
 `;
 
-export const LIGHTING = /* wgsl */`
+export const LIGHTING = /* wgsl */ `
 /*OWN2*/
 struct Surf { c: vec3f, a: f32, rough: f32, metal: f32, glow: vec3f, ao: f32, n: vec3f };
 struct Lo { d: vec3f, s: vec3f };
@@ -323,7 +401,7 @@ fn surface(world: vec3f, n0: vec3f, uv0: vec2f, col: vec4f, mat: u32, id: u32, f
 #endif
 `;
 // The last step of every pixel. Numbers that are not numbers would spread through the glow and turn the screen white, so they stop here.
-export const ENDING = /* wgsl */`
+export const ENDING = /* wgsl */ `
 fn finish(c0: vec4f, a: f32, cover: f32, frag: vec2f) -> vec4f {
   var c: vec3f = clamp(c0.rgb, vec3f(0.0), vec3f(120.0)); var o: f32 = a;
 #if DIRECT
@@ -352,7 +430,7 @@ fn finish(c0: vec4f, a: f32, cover: f32, frag: vec2f) -> vec4f {
 `;
 
 // Sky: a physically based atmosphere, or a soft studio. Baked to a cube that lights the scene; sun, clouds and stars are drawn per pixel.
-export const SKY = /* wgsl */`
+export const SKY = /* wgsl */ `
 fn fbm(p0: vec3f) -> f32 { var p: vec3f = p0; var a: f32 = 0.5; var s: f32 = 0.0; for (var i: i32 = 0; i < 5; i += 1) { s += a * noise(p); p = p * 2.03 + vec3f(1.7, 9.2, 3.1); a *= 0.5; } return s; }
 fn atmosphere(d: vec3f, sun: vec3f) -> vec3f {
   let R: f32 = 6360e3; let A: f32 = 6440e3; let o: vec3f = vec3f(0.0, R + 200.0, 0.0); let bR: vec3f = vec3f(5.8e-6, 13.5e-6, 33.1e-6); let bM: f32 = 8e-6 * S.par.x; let bO: vec3f = vec3f(0.65e-6, 1.88e-6, 0.085e-6);
@@ -397,14 +475,14 @@ fn stars(d: vec3f) -> vec3f {
 // ---------- water ----------
 // your values: [wave height, wave size, speed, clearness in metres] [foam, ripples, mirror, reach of the waves]
 const OWN_WGSL = 'var<private> W0: vec4f; var<private> W1: vec4f;';
-export const WAVES = /* wgsl */`
+export const WAVES = /* wgsl */ `
 fn swell(p0: vec2f, t: f32, n: i32) -> vec3f { // height and slope of sharp-topped waves that push each other along
   var p: vec2f = p0 / max(W0.y, 0.01); var h: f32 = 0.0; var w: f32 = 0.0; var a: f32 = 1.0; var f: f32 = 1.0; var sp: f32 = t * W0.z; var g: vec2f = vec2f(0.0); var an: f32 = 0.7;
   for (var i: i32 = 0; i < n; i += 1) { let d: vec2f = vec2f(sin(an), cos(an)); let x: f32 = dot(d, p) * f + sp; let e: f32 = exp(sin(x) - 1.0); let k: f32 = e * cos(x); h += e * a; g += d * (k * a * f); w += a; p -= d * (k * a * 0.35); a *= 0.78; f *= 1.21; sp *= 1.07; an += 12.0 * 0.61803; }
   return vec3f(h / w - 0.35, g / (w * max(W0.y, 0.01))) * W0.x;
 }
 `;
-export const WATER = /* wgsl */`
+export const WATER = /* wgsl */ `
 fn water(world: vec3f, n0: vec3f, mat: u32, frag: vec2f) -> vec4f {
   let m0: vec4f = matAt(mat * 7u); let m1: vec4f = matAt(mat * 7u + 1u); let m4: vec4f = matAt(mat * 7u + 4u); W0 = matAt(mat * 7u + 5u); W1 = matAt(mat * 7u + 6u); let t: f32 = F.cam.w; let to: vec3f = F.cam.xyz - world; let dist: f32 = length(to); let v: vec3f = to / dist; let depth: f32 = -dot(to, F.fwd.xyz);
   if (W0.x < 0.0) { // not water at all: a flat mirror, or a polished floor
@@ -442,7 +520,7 @@ fn water(world: vec3f, n0: vec3f, mat: u32, frag: vec2f) -> vec4f {
 `;
 
 // ---------- WGSL wrappers ----------
-export const GROUP0 = /* wgsl */`
+export const GROUP0 = /* wgsl */ `
 ${FRAME_WGSL}
 @group(0) @binding(0) var<uniform> F: Frame;
 struct Seen { m: mat4x4f, x: vec4f, eye: vec4f };
@@ -462,7 +540,7 @@ fn unpack8(u: u32) -> vec4f { return unpack4x8unorm(u); }
 fn decode8(c: vec3f) -> vec3f { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 fn ndcUV(p: vec2f) -> vec2f { return vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); }
 `;
-const GROUP1 = /* wgsl */`
+const GROUP1 = /* wgsl */ `
 @group(1) @binding(0) var smp: sampler;
 @group(1) @binding(1) var tBase: texture_2d<f32>;
 @group(1) @binding(2) var tNorm: texture_2d<f32>;
@@ -475,7 +553,7 @@ fn texMR(uv: vec2f) -> vec4f { return textureSample(tMR, smp, uv); }
 fn texGlow(uv: vec2f) -> vec4f { return textureSample(tGlow, smp, uv); }
 fn texAO(uv: vec2f) -> vec4f { return textureSample(tAO, smp, uv); }
 `;
-const GROUP2 = /* wgsl */`
+const GROUP2 = /* wgsl */ `
 @group(2) @binding(0) var shadowMap: texture_depth_2d_array;
 @group(2) @binding(1) var shadowCmp: sampler_comparison;
 @group(2) @binding(2) var envCube: texture_cube<f32>;
@@ -501,38 +579,67 @@ fn behind(uv: vec2f) -> vec3f { return textureSampleLevel(behindT, linSmp, uv, 0
 fn mirrorAt(uv: vec2f) -> vec4f { return textureSampleLevel(mirrorT, linSmp, uv, 0.0); }
 fn behindZ(uv: vec2f) -> f32 { let s = vec2f(textureDimensions(behindDT)); let d = textureLoad(behindDT, vec2i(clamp(uv * s, vec2f(0.0), s - 1.0)), 0); if (F.right.w < 0.0) { return F.grade.w - d * (F.grade.w - F.fwd.w); } return F.fwd.w / max(d, 1e-7); }
 `;
-const VS_IN = d => `@location(0) p: vec3f, @location(1) no: vec2f, @location(2) uv: vec2f, @location(3) col: vec4f, ${d.SKIN ? '@location(4) j: vec4u, @location(5) w: vec4f, ' : ''}@location(6) id: u32`;
+const VS_IN = d =>
+  `@location(0) p: vec3f, @location(1) no: vec2f, @location(2) uv: vec2f, @location(3) col: vec4f, ${d.SKIN ? '@location(4) j: vec4u, @location(5) w: vec4f, ' : ''}@location(6) id: u32`;
 const VS_ARGS = d => `p, no, uv, col, ${d.STREAM ? 'inC.w' : 'id'}${d.SKIN ? ', j, w' : ''}`;
 
 export function sceneWGSL(d, hooks = {}) {
-  let s = 'diagnostic(off, derivative_uniformity);\n' + GROUP0 + (d.TEX || d.MAPS ? GROUP1 : '') + GROUP2 + (d.WATER ? GROUP3(d.MS) : '') + pre(BASE + TONE + ENDING + VERTEX.replace('/*OWN*/', OWN_WGSL).replace('/*SHAPE*/', (d.WATER ? WAVES : '') + (hooks.shape || '')) + LIGHTING.replace('/*OWN2*/', '').replace('/*SURFACE*/', hooks.surface || '') + (d.WATER ? WATER : ''), d);
+  let s =
+    'diagnostic(off, derivative_uniformity);\n' +
+    GROUP0 +
+    (d.TEX || d.MAPS ? GROUP1 : '') +
+    GROUP2 +
+    (d.WATER ? GROUP3(d.MS) : '') +
+    pre(
+      BASE +
+        TONE +
+        ENDING +
+        VERTEX.replace('/*OWN*/', OWN_WGSL).replace('/*SHAPE*/', (d.WATER ? WAVES : '') + (hooks.shape || '')) +
+        LIGHTING.replace('/*OWN2*/', '').replace('/*SURFACE*/', hooks.surface || '') +
+        (d.WATER ? WATER : ''),
+      d,
+    );
   s += `
 struct Vary { @builtin(position) clip: vec4f, @location(0) world: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) col: vec4f, @location(4) @interpolate(flat) mat: u32, @location(5) @interpolate(flat) id: u32 };
 @vertex fn vs(${VS_IN(d)}) -> Vary { let o = vertex(${VS_ARGS(d)}); return Vary(o.clip, o.world, o.n, o.uv, o.col, o.mat, o.id); }
 @fragment fn fs(i: Vary, @builtin(front_facing) front: bool) -> @location(0) vec4f { return ${d.WATER ? 'water(i.world, i.n, i.mat, i.clip.xy)' : 'surface(i.world, i.n, i.uv, i.col, i.mat, i.id, i.clip.xy, front)'}; }`;
   return s;
 }
-export function depthWGSL(d, hooks = {}) { // shadow maps and depth-only passes
-  return GROUP0 + (d.MASK ? GROUP1 : '') + pre(BASE + VERTEX.replace('/*OWN*/', OWN_WGSL).replace('/*SHAPE*/', (d.WATER ? WAVES : '') + (hooks.shape || '')), d) + (d.MASK ? `
+export function depthWGSL(d, hooks = {}) {
+  // shadow maps and depth-only passes
+  return (
+    GROUP0 +
+    (d.MASK ? GROUP1 : '') +
+    pre(BASE + VERTEX.replace('/*OWN*/', OWN_WGSL).replace('/*SHAPE*/', (d.WATER ? WAVES : '') + (hooks.shape || '')), d) +
+    (d.MASK
+      ? `
 struct Vary { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1) a: f32, @location(2) @interpolate(flat) mat: u32 };
 @vertex fn vs(${VS_IN(d)}) -> Vary { let o = vertex(${VS_ARGS(d)}); return Vary(o.clip, o.uv, o.col.a, o.mat); }
-@fragment fn fs(i: Vary) { let m = matAt(i.mat * 7u + 3u); if (texBase(i.uv * m.xy + m.zw).a * i.a * matAt(i.mat * 7u).a < matAt(i.mat * 7u + 1u).w) { discard; } }` : `
-@vertex fn vs(${VS_IN(d)}) -> @builtin(position) vec4f { return vertex(${VS_ARGS(d)}).clip; }`);
+@fragment fn fs(i: Vary) { let m = matAt(i.mat * 7u + 3u); if (texBase(i.uv * m.xy + m.zw).a * i.a * matAt(i.mat * 7u).a < matAt(i.mat * 7u + 1u).w) { discard; } }`
+      : `
+@vertex fn vs(${VS_IN(d)}) -> @builtin(position) vec4f { return vertex(${VS_ARGS(d)}).clip; }`)
+  );
 }
 const FULL_WGSL = `
 struct Q { @builtin(position) clip: vec4f, @location(0) uv: vec2f };
 @vertex fn vs(@builtin(vertex_index) i: u32) -> Q { let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)); return Q(vec4f(p * 2.0 - 1.0, Z, 1.0), vec2f(p.x, 1.0 - p.y)); }`;
-export const skyWGSL = d => FRAME_WGSL + SKY_WGSL + `
+export const skyWGSL = d =>
+  FRAME_WGSL +
+  SKY_WGSL +
+  `
 @group(0) @binding(4) var cloudT: texture_2d<f32>;
 fn cloudTex(uv: vec2f) -> vec2f { return textureSampleLevel(cloudT, smp, uv, 0.0).xy; }
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var<uniform> S: Sky;
 @group(0) @binding(2) var cube: texture_cube<f32>;
 @group(0) @binding(3) var smp: sampler;
-const Z: f32 = 0.0;` + FULL_WGSL + pre(BASE + TONE + ENDING + SKY + BACKDROP, d) + `
+const Z: f32 = 0.0;` +
+  FULL_WGSL +
+  pre(BASE + TONE + ENDING + SKY + BACKDROP, d) +
+  `
 @fragment fn fs(q: Q) -> @location(0) vec4f { let p = vec2f(q.uv.x, 1.0 - q.uv.y) * 2.0 - 1.0; return backdrop(p); }
 fn cubeAt(d: vec3f, l: f32) -> vec3f { return textureSampleLevel(cube, smp, d, l).rgb; }`;
-export const BACKDROP = /* wgsl */`
+export const BACKDROP = /* wgsl */ `
 fn backdrop(p: vec2f) -> vec4f {
   let d: vec3f = normalize(F.fwd.xyz + F.right.xyz * p.x * abs(F.right.w) + F.up.xyz * p.y * F.up.w); var e: vec3f = d; if (S.par.y < 0.5) { e = normalize(vec3f(d.x, max(d.y, 0.0) + 0.012, d.z)); } var c: vec3f = cubeAt(e, F.env.w);
   if (S.par.y < 0.5) {
@@ -547,7 +654,7 @@ fn backdrop(p: vec2f) -> vec4f {
   }
   return finish(vec4f(c, 1.0), 1.0, 1.0, (p * 0.5 + 0.5) * F.misc.xy);
 }`;
-export const FACE = /* wgsl */`
+export const FACE = /* wgsl */ `
 fn faceDir(f: f32, p: vec2f) -> vec3f { // p in -1..1, y down, matches cube map faces in both APIs
   if (f < 0.5) { return vec3f(1.0, -p.y, -p.x); } if (f < 1.5) { return vec3f(-1.0, -p.y, p.x); } if (f < 2.5) { return vec3f(p.x, 1.0, p.y); }
   if (f < 3.5) { return vec3f(p.x, -1.0, -p.y); } if (f < 4.5) { return vec3f(p.x, -p.y, 1.0); } return vec3f(-p.x, -p.y, -1.0);
@@ -555,7 +662,7 @@ fn faceDir(f: f32, p: vec2f) -> vec3f { // p in -1..1, y down, matches cube map 
 fn radical(i: u32) -> f32 { var b: u32 = (i << 16u) | (i >> 16u); b = ((b & 1431655765u) << 1u) | ((b & 2863311530u) >> 1u); b = ((b & 858993459u) << 2u) | ((b & 3435973836u) >> 2u); b = ((b & 252645135u) << 4u) | ((b & 4042322160u) >> 4u); b = ((b & 16711935u) << 8u) | ((b & 4278255360u) >> 8u); return f32(b) * 2.3283064365386963e-10; }
 `;
 // B = face, roughness, source lod scale, mode (0 sky function, 1 equirectangular picture, 2 blur for reflections, 3 blur for soft light, 4 copy down one size)
-export const BAKE = /* wgsl */`
+export const BAKE = /* wgsl */ `
 fn nine(k: u32) -> vec3f { // the light from all round, boiled down to nine colours (spherical harmonics), so nothing has to look it up in a picture
   var s: vec3f = vec3f(0.0); for (var i: u32 = 0u; i < 192u; i += 1u) { let y: f32 = 1.0 - (f32(i) + 0.5) / 96.0; let r: f32 = sqrt(1.0 - y * y); let a: f32 = f32(i) * 2.39996323; let q: vec3f = vec3f(cos(a) * r, y, sin(a) * r); var b: f32 = 1.0;
       if (k == 1u) { b = 3.0 * q.y; } if (k == 2u) { b = 3.0 * q.z; } if (k == 3u) { b = 3.0 * q.x; } if (k == 4u) { b = 15.0 * q.x * q.y; } if (k == 5u) { b = 15.0 * q.y * q.z; } if (k == 6u) { b = 1.25 * (3.0 * q.z * q.z - 1.0); } if (k == 7u) { b = 15.0 * q.x * q.z; } if (k == 8u) { b = 3.75 * (q.x * q.x - q.y * q.y); } s += cubeAt(q, 0.0) * b; }
@@ -579,19 +686,28 @@ fn bake(uv: vec2f) -> vec4f {
   }
   return vec4f(sum / max(w, 1e-4), 1.0);
 }`;
-export const bakeWGSL = () => FRAME_WGSL + SKY_WGSL + `
+export const bakeWGSL = () =>
+  FRAME_WGSL +
+  SKY_WGSL +
+  `
 @group(0) @binding(0) var<uniform> B: vec4f;
 @group(0) @binding(1) var<uniform> S: Sky;
 @group(0) @binding(2) var cube: texture_cube<f32>;
 @group(0) @binding(3) var smp: sampler;
 @group(0) @binding(4) var flat_: texture_2d<f32>;
-const Z: f32 = 0.0;` + FULL_WGSL + BASE + SKY + FACE + BAKE + `
+const Z: f32 = 0.0;` +
+  FULL_WGSL +
+  BASE +
+  SKY +
+  FACE +
+  BAKE +
+  `
 fn cubeAt(d: vec3f, l: f32) -> vec3f { return textureSampleLevel(cube, smp, d, l).rgb; }
 fn flatAt(uv: vec2f) -> vec3f { return textureSampleLevel(flat_, smp, uv, 0.0).rgb; }
 @fragment fn fs(q: Q) -> @location(0) vec4f { return bake(q.uv); }`;
 
 // ---------- picture finishing: ambient shadows, glow, grading ----------
-export const POST = /* wgsl */`
+export const POST = /* wgsl */ `
 #if SIMPLE
 #else
 fn box4(uv: vec2f, k: f32) -> vec3f { let t: vec2f = k / srcSize(); return 0.25 * (src(uv + t * vec2f(-1.0, -1.0)) + src(uv + t * vec2f(1.0, -1.0)) + src(uv + t * vec2f(-1.0, 1.0)) + src(uv + t)); }
@@ -681,7 +797,7 @@ fn post(uv: vec2f, frag: vec2f) -> vec4f { let e: vec2f = P2.x / srcSize(); let 
 #endif
 `;
 // Light you can see in the air: sun rays through windows and trees, and a halo around lamps. A quarter of the size, then smoothed.
-export const AIR = /* wgsl */`
+export const AIR = /* wgsl */ `
 fn airPass(uv: vec2f, frag: vec2f) -> vec4f {
   let p: vec2f = vec2f(uv.x, 1.0 - uv.y) * 2.0 - 1.0; let rd0: vec3f = F.fwd.xyz + F.right.xyz * p.x * abs(F.right.w) + F.up.xyz * p.y * F.up.w; let k: f32 = length(rd0); let rd: vec3f = rd0 / k; let end: f32 = min(airZ(uv) * k, F.air.y); let j: f32 = ign(frag); let st: f32 = end / 20.0; var sum: f32 = 0.0; let many: i32 = i32(F.sunCol.w);
   for (var i: i32 = 0; i < 20; i += 1) { let t: f32 = (f32(i) + j) * st; let w: vec3f = F.cam.xyz + rd * t; let z: f32 = t / k; var sh: f32 = 1.0; var c: i32 = 0; if (z > F.splits.x) { c = 1; } if (z > F.splits.y) { c = 2; } if (z > F.splits.z) { c = 3; } if (c < many && z < F.shadow.w) { let q: vec4f = F.shadowVP[c] * vec4f(w, 1.0); sh = tap(ndcUV(q.xy), c, q.z - 0.001); } sum += sh * exp(-max(w.y - F.fog.y, 0.0) * F.air.z); }
@@ -690,7 +806,9 @@ fn airPass(uv: vec2f, frag: vec2f) -> vec4f {
   return vec4f(min(o, vec3f(40.0)), sat(1.0 - exp(-end * F.air.x * 0.004)));
 }
 `;
-export const airWGSL = ms => FRAME_WGSL + `
+export const airWGSL = ms =>
+  FRAME_WGSL +
+  `
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var shadowMap: texture_depth_2d_array;
 @group(0) @binding(2) var shadowCmp: sampler_comparison;
@@ -700,30 +818,44 @@ fn ndcUV(p: vec2f) -> vec2f { return vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); }
 fn tap(uv: vec2f, layer: i32, z: f32) -> f32 { return textureSampleCompareLevel(shadowMap, shadowCmp, uv, layer, z); }
 fn lightAt(i: u32) -> vec4f { return lightB[i]; }
 fn airZ(uv: vec2f) -> f32 { let s = vec2f(textureDimensions(tDepth)); return F.fwd.w / max(textureLoad(tDepth, vec2i(uv * s), 0), 1e-7); }
-const Z: f32 = 0.0;` + FULL_WGSL + BASE + AIR + `
+const Z: f32 = 0.0;` +
+  FULL_WGSL +
+  BASE +
+  AIR +
+  `
 @fragment fn fs(q: Q) -> @location(0) vec4f { return airPass(q.uv, q.clip.xy); }`;
-export const postWGSL = (d, ms) => FRAME_WGSL + `
+export const postWGSL = (d, ms) =>
+  FRAME_WGSL +
+  `
 @group(0) @binding(0) var<uniform> P: vec4f;
 @group(0) @binding(1) var<uniform> P2: vec4f;
 @group(0) @binding(2) var smp: sampler;
 @group(0) @binding(3) var tSrc: texture_2d<f32>;
 @group(0) @binding(4) var<uniform> F: Frame;
 ${d.FINAL || d.FINALL ? '@group(0) @binding(5) var tBloom: texture_2d<f32>; @group(0) @binding(6) var tAO: texture_2d<f32>; @group(0) @binding(8) var tAir: texture_2d<f32>;' : ''}
-${d.AO || d.AOBLUR || d.AIRBLUR ? `@group(0) @binding(7) var tDepth: ${ms ? 'texture_depth_multisampled_2d' : 'texture_depth_2d'};
+${
+  d.AO || d.AOBLUR || d.AIRBLUR
+    ? `@group(0) @binding(7) var tDepth: ${ms ? 'texture_depth_multisampled_2d' : 'texture_depth_2d'};
 fn depthSize() -> vec2f { return vec2f(textureDimensions(tDepth)); }
-fn depthAt(t: vec2f) -> f32 { return F.fwd.w / max(textureLoad(tDepth, vec2i(t), 0), 1e-7); }` : ''}
-const Z: f32 = 0.0;` + FULL_WGSL + `
+fn depthAt(t: vec2f) -> f32 { return F.fwd.w / max(textureLoad(tDepth, vec2i(t), 0), 1e-7); }`
+    : ''
+}
+const Z: f32 = 0.0;` +
+  FULL_WGSL +
+  `
 fn src(uv: vec2f) -> vec3f { return textureSampleLevel(tSrc, smp, uv, 0.0).rgb; }
 fn src4(uv: vec2f) -> vec4f { return textureSampleLevel(tSrc, smp, uv, 0.0); }
 fn srcSize() -> vec2f { return vec2f(textureDimensions(tSrc)); }
 fn dot1(p: vec2f) -> vec3f { return textureLoad(tSrc, vec2i(clamp(p, vec2f(0.0), srcSize() - 1.0)), 0).rgb; }
 ${d.FINAL || d.FINALL ? 'fn airAt(uv: vec2f) -> vec4f { return textureSampleLevel(tAir, smp, uv, 0.0); } fn bloomAt(uv: vec2f) -> vec3f { return textureSampleLevel(tBloom, smp, uv, 0.0).rgb; } fn aoAt(uv: vec2f) -> f32 { return textureSampleLevel(tAO, smp, uv, 0.0).r; }' : ''}
-` + pre(BASE + TONE + POST, d) + `
+` +
+  pre(BASE + TONE + POST, d) +
+  `
 @fragment fn fs(q: Q) -> @location(0) vec4f { return post(q.uv, q.clip.xy); }`;
 
 // ---------- 2D: pictures, shapes and text in one ordered draw ----------
 // A quad is 4 vec4: [x, y, w, h] [angle, corner, border, softness] [u0, v0, u1, v1] [colour, colour 2, kind | layer << 8, clip]
-export const QUAD = /* wgsl */`
+export const QUAD = /* wgsl */ `
 struct QO { clip: vec4f, uv: vec2f, loc: vec2f, half: vec2f, par: vec4f, c0: vec4f, c1: vec4f, kind: u32, scr: vec2f, cl: vec4f };
 fn view2(p: vec2f) -> vec2f { let q: vec2f = p - U.a.xy; return vec2f(q.x * U.b.x - q.y * U.b.y, q.x * U.b.y + q.y * U.b.x) + U.a.zw; }
 fn quad(v: u32) -> QO {
@@ -756,7 +888,9 @@ fn spriteV(v: u32) -> SO {
 }
 `;
 const VIEW2_WGSL = `struct View2 { a: vec4f, b: vec4f, c: vec4f, d: vec4f };`;
-export const quadWGSL = () => VIEW2_WGSL + `
+export const quadWGSL = () =>
+  VIEW2_WGSL +
+  `
 @group(0) @binding(0) var<uniform> U: View2;
 @group(0) @binding(1) var smp: sampler;
 @group(0) @binding(2) var tex: texture_2d_array<f32>;
@@ -769,11 +903,16 @@ fn spA(i: u32) -> vec4u { return qU[i]; }
 fn asf(u: u32) -> f32 { return bitcast<f32>(u); }
 fn unpack8(u: u32) -> vec4f { return unpack4x8unorm(u); }
 fn unpackUV(u: u32) -> vec2f { return unpack2x16unorm(u); }
-fn atlas(uv: vec2f, l: i32) -> vec4f { let s = vec2f(textureDimensions(tex)); let a = dpdx(uv) * s; let b = dpdy(uv) * s; let m = 0.5 * log2(max(max(dot(a, a), dot(b, b)), 1e-8)); return textureSampleLevel(tex, smp, uv, l & 255, select(clamp(m - 0.25, 0.0, 3.0), 0.0, l > 255)); }` + BASE + QUAD + `
+fn atlas(uv: vec2f, l: i32) -> vec4f { let s = vec2f(textureDimensions(tex)); let a = dpdx(uv) * s; let b = dpdy(uv) * s; let m = 0.5 * log2(max(max(dot(a, a), dot(b, b)), 1e-8)); return textureSampleLevel(tex, smp, uv, l & 255, select(clamp(m - 0.25, 0.0, 3.0), 0.0, l > 255)); }` +
+  BASE +
+  QUAD +
+  `
 struct QV { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1) loc: vec2f, @location(2) @interpolate(flat) half: vec2f, @location(3) @interpolate(flat) par: vec4f, @location(4) @interpolate(flat) c0: vec4f, @location(5) @interpolate(flat) c1: vec4f, @location(6) @interpolate(flat) kind: u32, @location(7) scr: vec2f, @location(8) @interpolate(flat) cl: vec4f };
 @vertex fn vs(@builtin(vertex_index) v: u32) -> QV { let o = quad(v); return QV(o.clip, o.uv, o.loc, o.half, o.par, o.c0, o.c1, o.kind, o.scr, o.cl); }
 @fragment fn fs(i: QV) -> @location(0) vec4f { return quadColor(i.uv, i.loc, i.half, i.par, i.c0, i.c1, i.kind, i.scr, i.cl); }`;
-export const spriteWGSL = () => VIEW2_WGSL + `
+export const spriteWGSL = () =>
+  VIEW2_WGSL +
+  `
 @group(0) @binding(0) var<uniform> U: View2;
 @group(0) @binding(1) var smp: sampler;
 @group(0) @binding(2) var tex: texture_2d<f32>;
@@ -789,7 +928,7 @@ struct SV { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1)
 
 // ---------- particles: written once when they are born, then the chip works out where they are ----------
 // 4 vec4: [position, birth] [velocity, life] [size 0, size 1, gravity, drag] [colour 0, colour 1, spin | stretch, layer/uv index]
-export const PARTICLE = /* wgsl */`
+export const PARTICLE = /* wgsl */ `
 struct PO { clip: vec4f, uv: vec2f, col: vec4f, kind: u32, world: vec3f };
 fn particle(v: u32) -> PO {
   let i: u32 = v >> 2u; let a: vec4f = partAt(i * 4u); let b: vec4f = partAt(i * 4u + 1u); let c: vec4f = partAt(i * 4u + 2u); let d: vec4u = partU(i * 4u + 3u);
@@ -814,20 +953,24 @@ fn particleColor(uv: vec2f, col: vec4f, kind: u32, seed: f32) -> vec4f {
   return col * a;
 }
 `;
-export const particleWGSL = d => FRAME_WGSL + `
+export const particleWGSL = d =>
+  FRAME_WGSL +
+  `
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var<storage, read> pB: array<vec4u>;
 fn partAt(i: u32) -> vec4f { return bitcast<vec4f>(pB[i]); }
 fn partU(i: u32) -> vec4u { return pB[i]; }
 fn unpack8(u: u32) -> vec4f { return unpack4x8unorm(u); }
-fn decode8(c: vec3f) -> vec3f { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }` + pre(BASE + TONE + PARTICLE, d) + `
+fn decode8(c: vec3f) -> vec3f { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }` +
+  pre(BASE + TONE + PARTICLE, d) +
+  `
 struct PV { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1) col: vec4f, @location(2) @interpolate(flat) kind: u32, @location(3) @interpolate(flat) seed: f32 };
 @vertex fn vs(@builtin(vertex_index) v: u32) -> PV { let o = particle(v); return PV(o.clip, o.uv, o.col, o.kind, f32((v >> 2u) & 1023u)); }
 @fragment fn fs(i: PV) -> @location(0) vec4f { let c = particleColor(i.uv, i.col, i.kind, i.seed); ${d.DIRECT ? 'return vec4f(encode(clamp(c.rgb, vec3f(0), vec3f(1))), c.a);' : 'return c;'} }`;
 
 // ---------- lines in the 3D world ----------
 // 2 vec4 per line: [a, width px | colour in b.w]
-export const LINE = /* wgsl */`
+export const LINE = /* wgsl */ `
 struct LO { clip: vec4f, col: vec4f };
 fn lineV(v: u32) -> LO {
   let i: u32 = v >> 2u; let a: vec4f = partAt(i * 2u); let b: vec4f = partAt(i * 2u + 1u); let bu: vec4u = partU(i * 2u + 1u); var c0: vec4f = F.vp * vec4f(a.xyz, 1.0); var c1: vec4f = F.vp * vec4f(b.xyz, 1.0);
@@ -835,20 +978,26 @@ fn lineV(v: u32) -> LO {
   let s: vec2f = F.misc.xy * 0.5; let d: vec2f = (c1.xy / c1.w - c0.xy / c0.w) * s; let n: vec2f = normalize(vec2f(-d.y, d.x) + vec2f(1e-6, 0.0)) * a.w * 0.5 / s; var c: vec4f = c0; if ((v & 1u) == 1u) { c = c1; } var side: f32 = 1.0; if ((v & 2u) == 2u) { side = -1.0; }
   return LO(vec4f(c.xy + n * side * c.w, c.z, c.w), unpack8(bu.w));
 }`;
-export const lineWGSL = d => FRAME_WGSL + `
+export const lineWGSL = d =>
+  FRAME_WGSL +
+  `
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var<storage, read> pB: array<vec4u>;
 fn partAt(i: u32) -> vec4f { return bitcast<vec4f>(pB[i]); }
 fn partU(i: u32) -> vec4u { return pB[i]; }
 fn unpack8(u: u32) -> vec4f { return unpack4x8unorm(u); }
-fn decode8(c: vec3f) -> vec3f { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }` + LINE + `
+fn decode8(c: vec3f) -> vec3f { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }` +
+  LINE +
+  `
 struct LV { @builtin(position) clip: vec4f, @location(0) @interpolate(flat) col: vec4f };
 @vertex fn vs(@builtin(vertex_index) v: u32) -> LV { let o = lineV(v); return LV(o.clip, o.col); }
 @fragment fn fs(i: LV) -> @location(0) vec4f { return vec4f(${d.DIRECT ? 'i.col.rgb' : 'decode8(i.col.rgb)'} * i.col.a, i.col.a); }`;
 
 // ---------- compute ----------
 // kind '' = in view; 'A' = in view and seen last time (drawn first, to find out what they cover); 'B' = in view and not covered
-export const cullWGSL = kind => pre(/* wgsl */`
+export const cullWGSL = kind =>
+  pre(
+    /* wgsl */ `
 struct C { planes: array<vec4f, 6>, cam: vec4f, info: vec4u, gap: array<vec4f, 8>, vp: mat4x4f, hz: vec4f };
 struct B { center: vec4f, lod: vec4f, info: vec4u };
 @group(0) @binding(0) var<uniform> c: C;
@@ -893,9 +1042,11 @@ fn hidden(o: vec3f, r: f32) -> bool { // the farthest thing drawn over this spot
 #endif
   var l = 0u; if (size < b.lod.x) { l = 1u; } if (size < b.lod.y) { l = 2u; } if (size < b.lod.z) { l = 3u; } l = min(l + c.info.w, b.info.w - 1u);
   vis[b.info.x + l * b.info.y + atomicAdd(&args[(b.info.z + l) * 5u + 1u], 1u)] = i;
-}`, { SEEN: kind, FIRST: kind === 'A', TEST: kind === 'B' });
+}`,
+    { SEEN: kind, FIRST: kind === 'A', TEST: kind === 'B' },
+  );
 // Each step keeps the farthest of four depths. One run makes up to four sizes at once.
-export const hzbWGSL = (first, n) => /* wgsl */`
+export const hzbWGSL = (first, n) => /* wgsl */ `
 @group(0) @binding(0) var src: ${first ? 'texture_depth_2d' : 'texture_2d<f32>'};
 ${Array.from({ length: n }, (_, k) => `@group(0) @binding(${k + 1}) var d${k}: texture_storage_2d<r32float, write>;`).join('\n')}
 var<workgroup> g: array<f32, 64>;
@@ -904,12 +1055,12 @@ var<workgroup> g: array<f32, 64>;
 ${Array.from({ length: n - 1 }, (_, k) => `  workgroupBarrier(); if (((l.x | l.y) & ${(2 << k) - 1}u) == 0u) { v = min(min(g[i], g[i + ${1 << k}u]), min(g[i + ${8 << k}u], g[i + ${9 << k}u])); textureStore(d${k + 1}, p >> vec2u(${k + 1}u), vec4f(v, 0, 0, 1)); g[i] = v; }`).join('\n')}
 }`;
 // Turning set from JavaScript arrives as a plain angle; the chip makes the rotation once per thing.
-export const FIX = /* wgsl */`
+export const FIX = /* wgsl */ `
 @group(0) @binding(0) var<uniform> r: vec4u;
 @group(0) @binding(1) var<storage, read_write> xf: array<vec4f>;
 @compute @workgroup_size(64) fn cs(@builtin(global_invocation_id) g: vec3u) { if (g.x >= r.y) { return; } let k = (r.x + g.x) * 2u + 1u; let q = xf[k]; if (q.w > 1.5) { let h = q.y * 0.5; xf[k] = vec4f(0, sin(h), 0, cos(h)); } }`;
 // One thread per joint: blend two frames of a baked clip, and two clips while fading.
-export const POSE = /* wgsl */`
+export const POSE = /* wgsl */ `
 struct A { a: vec4u, at: vec4f, b: vec4u, bt: vec4f }; // clip start, frames, palette start, joints | start time, frames a second, loop, fade start | ... | fade length
 @group(0) @binding(0) var<uniform> time: vec4f;
 @group(0) @binding(1) var<storage, read> anim: array<A>;
@@ -933,14 +1084,14 @@ export const blitWGSL = () => `
 @group(0) @binding(2) var s: sampler;
 const Z: f32 = 0.0;${FULL_WGSL}
 @fragment fn fs(q: Q) -> @location(0) vec4f { let P = U[0]; let e = abs(q.uv - 0.5) * P.xy - P.xy * 0.5 + P.z; let d = length(max(e, vec2f(0))) + min(max(e.x, e.y), 0.0) - P.z; let a = clamp(0.5 - d, 0.0, 1.0); let b = U[1].w * clamp(d + P.w + 0.5, 0.0, 1.0); return vec4f(mix(textureSampleLevel(t, s, q.uv, 0.0).rgb, U[1].rgb, b), 1.0) * a; }`;
-export const NINE = () => /* wgsl */`
+export const NINE = () => /* wgsl */ `
 @group(0) @binding(0) var cube: texture_cube<f32>;
 @group(0) @binding(1) var lin: sampler;
 @group(0) @binding(2) var<storage, read_write> out9: array<vec4f, 9>;
 fn cubeAt(d: vec3f, l: f32) -> vec3f { return textureSampleLevel(cube, lin, d, l).rgb; }
 ${/fn nine[\s\S]*?\n}\n/.exec(BAKE)[0]}
 @compute @workgroup_size(9) fn cs(@builtin(local_invocation_index) k: u32) { out9[k] = vec4f(nine(k), 1.0); }`;
-export const MIPS = /* wgsl */`
+export const MIPS = /* wgsl */ `
 @group(0) @binding(0) var t: texture_2d<f32>;
 @group(0) @binding(1) var s: sampler;
 const Z: f32 = 0.0;${FULL_WGSL}
@@ -972,7 +1123,8 @@ vec3 round9(vec3 d, float a, float b) { return max(R9.sh[0].rgb + (R9.sh[1].rgb 
 vec3 envDiff(vec3 d) { return round9(d, 1.0, 1.0); } vec3 envRough(vec3 d, float r) { return round9(d, 1.45 - 0.55 * r, 2.9 - 1.9 * r); }
 vec4 lightAt(uint i) { return texelFetch(lightB, at(i), 0); } uvec4 cellAt(uint i) { return texelFetch(cellB, at(i), 0); }
 `;
-const IN_GLSL = d => `layout(location=0) in vec3 p; layout(location=1) in vec2 no; layout(location=2) in vec2 uv; layout(location=3) in vec4 col; ${d.SKIN ? 'layout(location=4) in uvec4 j; layout(location=5) in vec4 w; ' : ''}layout(location=6) in vec4 inA; layout(location=7) in uvec4 inB; layout(location=8) in uvec4 inC; ${d.SKIN ? 'layout(location=9) in uint inJ;' : 'const uint inJ = 0u;'}\n`;
+const IN_GLSL = d =>
+  `layout(location=0) in vec3 p; layout(location=1) in vec2 no; layout(location=2) in vec2 uv; layout(location=3) in vec4 col; ${d.SKIN ? 'layout(location=4) in uvec4 j; layout(location=5) in vec4 w; ' : ''}layout(location=6) in vec4 inA; layout(location=7) in uvec4 inB; layout(location=8) in uvec4 inC; ${d.SKIN ? 'layout(location=9) in uint inJ;' : 'const uint inJ = 0u;'}\n`;
 const SEE_GLSL = `uniform sampler2D behindT, behindDT, mirrorT; uniform vec4 R;
 ivec2 dotOf(vec2 uv) { vec2 p = vec2(uv.x, 1.0 - uv.y) * F.misc.xy - vec2(0.0, Y); return ivec2(clamp(p, vec2(0.0), R.xy - 1.0)); }
 vec3 behind(vec2 uv) { vec2 p = vec2(uv.x, 1.0 - uv.y) * F.misc.xy - vec2(0.0, Y); return textureLod(behindT, clamp(p, vec2(0.5), R.xy - 0.5) / R.zw, 0.0).rgb; }
@@ -982,57 +1134,174 @@ float behindZ(vec2 uv) { float z = texelFetch(behindDT, dotOf(uv), 0).r, n = F.f
 // Nothing about a mesh is handed on "flat". Safari on iPad and iPhone draws flat shading by first writing out a fresh copy of the
 // index buffer, for every single draw, and that buffer holds many models: a big game could ask for a gigabyte a frame and be shut
 // down. All three corners of a triangle carry the same numbers here, so handing them on smoothly gives exactly the same picture.
-export function sceneGLSL(d, hooks = {}) { d = { ...d, STREAM: true };
-  const v = HEAD + DATA_GLSL + IN_GLSL(d) + toGLSL(pre(BASE + VERTEX.replace('/*OWN*/', '').replace('/*SHAPE*/', (d.WATER ? WAVES : '') + (hooks.shape || '')), d)) + `
+export function sceneGLSL(d, hooks = {}) {
+  d = { ...d, STREAM: true };
+  const v =
+    HEAD +
+    DATA_GLSL +
+    IN_GLSL(d) +
+    toGLSL(pre(BASE + VERTEX.replace('/*OWN*/', '').replace('/*SHAPE*/', (d.WATER ? WAVES : '') + (hooks.shape || '')), d)) +
+    `
 out vec3 vW; out vec3 vN; out vec2 vU; out vec4 vC; out vec3 vI;
 void main() { VO o = vertex(${VS_ARGS(d)}); gl_Position = vec4(o.clip.xy, o.clip.z * 2.0 - o.clip.w, o.clip.w); vW = o.world; vN = o.n; vU = o.uv; vC = o.col; vI = vec3(o.mat, o.id & 1023u, o.id >> 10u); }`;
-  const f = HEAD + DATA_GLSL + (d.TEX || d.MAPS ? TEX_GLSL : '') + LIT_GLSL + 'uniform float Y;\n' + (d.WATER ? SEE_GLSL : '') + toGLSL(pre(BASE + TONE + ENDING + LIGHTING.replace('/*OWN2*/', '').replace('/*SURFACE*/', hooks.surface || '') + (d.WATER ? WAVES + WATER : ''), d)) + `
+  const f =
+    HEAD +
+    DATA_GLSL +
+    (d.TEX || d.MAPS ? TEX_GLSL : '') +
+    LIT_GLSL +
+    'uniform float Y;\n' +
+    (d.WATER ? SEE_GLSL : '') +
+    toGLSL(
+      pre(
+        BASE +
+          TONE +
+          ENDING +
+          LIGHTING.replace('/*OWN2*/', '').replace('/*SURFACE*/', hooks.surface || '') +
+          (d.WATER ? WAVES + WATER : ''),
+        d,
+      ),
+    ) +
+    `
 in vec3 vW; in vec3 vN; in vec2 vU; in vec4 vC; in vec3 vI; out vec4 o;
 void main() { uvec3 k = uvec3(vI + 0.5); vec2 at = vec2(gl_FragCoord.x, F.misc.y - gl_FragCoord.y - Y); o = ${d.WATER ? 'water(vW, vN, k.x, at)' : 'surface(vW, vN, vU, vC, k.x, k.y + (k.z << 10u), at, gl_FrontFacing)'}; }`;
   return [v, f];
 }
-export function depthGLSL(d, hooks = {}) { d = { ...d, STREAM: true };
-  const v = HEAD + DATA_GLSL + IN_GLSL(d) + toGLSL(pre(BASE + VERTEX.replace('/*OWN*/', '').replace('/*SHAPE*/', (d.WATER ? WAVES : '') + (hooks.shape || '')), d)) + `
+export function depthGLSL(d, hooks = {}) {
+  d = { ...d, STREAM: true };
+  const v =
+    HEAD +
+    DATA_GLSL +
+    IN_GLSL(d) +
+    toGLSL(pre(BASE + VERTEX.replace('/*OWN*/', '').replace('/*SHAPE*/', (d.WATER ? WAVES : '') + (hooks.shape || '')), d)) +
+    `
 out vec2 vU; out float vA; out float vI;
 void main() { VO o = vertex(${VS_ARGS(d)}); gl_Position = vec4(o.clip.xy, o.clip.z * 2.0 - o.clip.w, o.clip.w); vU = o.uv; vA = o.col.a; vI = float(o.mat); }`;
-  return [v, HEAD + (d.MASK ? DATA_GLSL + TEX_GLSL + `in vec2 vU; in float vA; in float vI; void main() { uint vM = uint(vI + 0.5); vec4 m = matAt(vM * 7u + 3u); if (texBase(vU * m.xy + m.zw).a * vA * matAt(vM * 7u).a < matAt(vM * 7u + 1u).w) discard; }` : 'void main() {}')];
+  return [
+    v,
+    HEAD +
+      (d.MASK
+        ? DATA_GLSL +
+          TEX_GLSL +
+          `in vec2 vU; in float vA; in float vI; void main() { uint vM = uint(vI + 0.5); vec4 m = matAt(vM * 7u + 3u); if (texBase(vU * m.xy + m.zw).a * vA * matAt(vM * 7u).a < matAt(vM * 7u + 1u).w) discard; }`
+        : 'void main() {}'),
+  ];
 }
-export const FULL_GLSL = HEAD + `out vec2 vUv; uniform float Z; void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, Z, 1.0); vUv = p; }`;
-export const skyGLSL = d => [FULL_GLSL, HEAD + FRAME_GLSL + SKY_GLSL + `uniform samplerCube cube; uniform sampler2D cloudT; vec2 cloudTex(vec2 uv) { return textureLod(cloudT, uv, 0.0).xy; } vec3 cubeAt(vec3 d, float l) { return textureLod(cube, d, l).rgb; }` + toGLSL(pre(BASE + TONE + ENDING + SKY + BACKDROP, d)) + `in vec2 vUv; out vec4 o; void main() { o = backdrop(vUv * 2.0 - 1.0); }`];
-export const bakeGLSL = () => [FULL_GLSL, HEAD + SKY_GLSL + `uniform vec4 B; uniform samplerCube cube; uniform sampler2D flat_; vec3 cubeAt(vec3 d, float l) { return textureLod(cube, d, l).rgb; } vec3 flatAt(vec2 uv) { return textureLod(flat_, uv, 0.0).rgb; }` + toGLSL(BASE + SKY + FACE + BAKE).replace('i >> 1u', 'i >> 1') + `in vec2 vUv; out vec4 o; void main() { o = bake(vUv); }`]; // GL cube faces are stored y down, like the uv here
-export const postGLSL = d => [FULL_GLSL, HEAD + FRAME_GLSL + `uniform vec4 P, P2; uniform float Y; uniform sampler2D tSrc, tBloom, tAO, tDepth, tAir; in vec2 vUv; out vec4 o;
+export const FULL_GLSL =
+  HEAD +
+  `out vec2 vUv; uniform float Z; void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, Z, 1.0); vUv = p; }`;
+export const skyGLSL = d => [
+  FULL_GLSL,
+  HEAD +
+    FRAME_GLSL +
+    SKY_GLSL +
+    `uniform samplerCube cube; uniform sampler2D cloudT; vec2 cloudTex(vec2 uv) { return textureLod(cloudT, uv, 0.0).xy; } vec3 cubeAt(vec3 d, float l) { return textureLod(cube, d, l).rgb; }` +
+    toGLSL(pre(BASE + TONE + ENDING + SKY + BACKDROP, d)) +
+    `in vec2 vUv; out vec4 o; void main() { o = backdrop(vUv * 2.0 - 1.0); }`,
+];
+export const bakeGLSL = () => [
+  FULL_GLSL,
+  HEAD +
+    SKY_GLSL +
+    `uniform vec4 B; uniform samplerCube cube; uniform sampler2D flat_; vec3 cubeAt(vec3 d, float l) { return textureLod(cube, d, l).rgb; } vec3 flatAt(vec2 uv) { return textureLod(flat_, uv, 0.0).rgb; }` +
+    toGLSL(BASE + SKY + FACE + BAKE).replace('i >> 1u', 'i >> 1') +
+    `in vec2 vUv; out vec4 o; void main() { o = bake(vUv); }`,
+]; // GL cube faces are stored y down, like the uv here
+export const postGLSL = d => [
+  FULL_GLSL,
+  HEAD +
+    FRAME_GLSL +
+    `uniform vec4 P, P2; uniform float Y; uniform sampler2D tSrc, tBloom, tAO, tDepth, tAir; in vec2 vUv; out vec4 o;
 vec4 src4(vec2 uv) { return textureLod(tSrc, vec2(uv.x, 1.0 - uv.y), 0.0); } vec3 dot1(vec2 p) { ivec2 s = textureSize(tSrc, 0), q = clamp(ivec2(p), ivec2(0), s - 1); return texelFetch(tSrc, ivec2(q.x, s.y - 1 - q.y), 0).rgb; } vec4 airAt(vec2 uv) { return textureLod(tAir, vec2(uv.x, 1.0 - uv.y), 0.0); }
 vec3 src(vec2 uv) { return textureLod(tSrc, vec2(uv.x, 1.0 - uv.y), 0.0).rgb; } vec2 srcSize() { return vec2(textureSize(tSrc, 0)); } vec3 bloomAt(vec2 uv) { return textureLod(tBloom, vec2(uv.x, 1.0 - uv.y), 0.0).rgb; } float aoAt(vec2 uv) { return textureLod(tAO, vec2(uv.x, 1.0 - uv.y), 0.0).r; }
-vec2 depthSize() { return vec2(textureSize(tDepth, 0)); } float depthAt(vec2 t) { float z = texelFetch(tDepth, ivec2(int(t.x), textureSize(tDepth, 0).y - 1 - int(t.y)), 0).r; float n = F.fwd.w, f = F.grade.w; return n * f / (f - z * (f - n)); }` + toGLSL(pre(BASE + TONE + POST, d)) + `
-void main() { o = post(vec2(vUv.x, 1.0 - vUv.y), vec2(gl_FragCoord.x, F.misc.y - gl_FragCoord.y - Y)); }`];
-export const layGLSL = deep => [FULL_GLSL, HEAD + `uniform sampler2D tSrc${deep ? ', tDepth' : ''}; uniform float Y; out vec4 o; void main() { ivec2 p = ivec2(gl_FragCoord.xy) - ivec2(0, int(Y)); o = texelFetch(tSrc, p, 0);${deep ? ' gl_FragDepth = texelFetch(tDepth, p, 0).r;' : ''} }`];
-export const airGLSL = () => [FULL_GLSL, HEAD + FRAME_GLSL + `uniform sampler2DArrayShadow shadowMap; uniform sampler2D lightB, tDepth; in vec2 vUv; out vec4 o; float tap(vec2 uv, int layer, float z) { return texture(shadowMap, vec4(uv, float(layer), z)); } vec4 lightAt(uint i) { return texelFetch(lightB, ivec2(int(i & 1023u), int(i >> 10u)), 0); } vec2 ndcUV(vec2 p) { return p * 0.5 + 0.5; }
-float airZ(vec2 uv) { ivec2 s = textureSize(tDepth, 0); float z = texelFetch(tDepth, clamp(ivec2(vec2(uv.x, 1.0 - uv.y) * vec2(s)), ivec2(0), s - 1), 0).r, n = F.fwd.w, f = F.grade.w; return n * f / (f - z * (f - n)); }` + toGLSL(BASE + AIR) + ` void main() { o = airPass(vec2(vUv.x, 1.0 - vUv.y), gl_FragCoord.xy); }`];
-export const blitGLSL = () => [FULL_GLSL, HEAD + `uniform sampler2D tSrc; uniform vec4 P, P2; in vec2 vUv; out vec4 o; void main() { vec2 q = abs(vUv - 0.5) * P.xy - P.xy * 0.5 + P.z; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - P.z, a = clamp(0.5 - d, 0.0, 1.0), b = P2.w * clamp(d + P.w + 0.5, 0.0, 1.0); o = vec4(mix(textureLod(tSrc, vUv, 0.0).rgb, P2.rgb, b), 1.0) * a; }`];
-const QUAD_HEAD = HEAD + `uniform View2 { vec4 a, b, c, d; } U; uniform usampler2D qB; uniform usampler2D qU;
+vec2 depthSize() { return vec2(textureSize(tDepth, 0)); } float depthAt(vec2 t) { float z = texelFetch(tDepth, ivec2(int(t.x), textureSize(tDepth, 0).y - 1 - int(t.y)), 0).r; float n = F.fwd.w, f = F.grade.w; return n * f / (f - z * (f - n)); }` +
+    toGLSL(pre(BASE + TONE + POST, d)) +
+    `
+void main() { o = post(vec2(vUv.x, 1.0 - vUv.y), vec2(gl_FragCoord.x, F.misc.y - gl_FragCoord.y - Y)); }`,
+];
+export const layGLSL = deep => [
+  FULL_GLSL,
+  HEAD +
+    `uniform sampler2D tSrc${deep ? ', tDepth' : ''}; uniform float Y; out vec4 o; void main() { ivec2 p = ivec2(gl_FragCoord.xy) - ivec2(0, int(Y)); o = texelFetch(tSrc, p, 0);${deep ? ' gl_FragDepth = texelFetch(tDepth, p, 0).r;' : ''} }`,
+];
+export const airGLSL = () => [
+  FULL_GLSL,
+  HEAD +
+    FRAME_GLSL +
+    `uniform sampler2DArrayShadow shadowMap; uniform sampler2D lightB, tDepth; in vec2 vUv; out vec4 o; float tap(vec2 uv, int layer, float z) { return texture(shadowMap, vec4(uv, float(layer), z)); } vec4 lightAt(uint i) { return texelFetch(lightB, ivec2(int(i & 1023u), int(i >> 10u)), 0); } vec2 ndcUV(vec2 p) { return p * 0.5 + 0.5; }
+float airZ(vec2 uv) { ivec2 s = textureSize(tDepth, 0); float z = texelFetch(tDepth, clamp(ivec2(vec2(uv.x, 1.0 - uv.y) * vec2(s)), ivec2(0), s - 1), 0).r, n = F.fwd.w, f = F.grade.w; return n * f / (f - z * (f - n)); }` +
+    toGLSL(BASE + AIR) +
+    ` void main() { o = airPass(vec2(vUv.x, 1.0 - vUv.y), gl_FragCoord.xy); }`,
+];
+export const blitGLSL = () => [
+  FULL_GLSL,
+  HEAD +
+    `uniform sampler2D tSrc; uniform vec4 P, P2; in vec2 vUv; out vec4 o; void main() { vec2 q = abs(vUv - 0.5) * P.xy - P.xy * 0.5 + P.z; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - P.z, a = clamp(0.5 - d, 0.0, 1.0), b = P2.w * clamp(d + P.w + 0.5, 0.0, 1.0); o = vec4(mix(textureLod(tSrc, vUv, 0.0).rgb, P2.rgb, b), 1.0) * a; }`,
+];
+const QUAD_HEAD =
+  HEAD +
+  `uniform View2 { vec4 a, b, c, d; } U; uniform usampler2D qB; uniform usampler2D qU;
 ivec2 at(uint i) { return ivec2(int(i & 1023u), int(i >> 10u)); }
 vec4 quadAt(uint i) { return uintBitsToFloat(texelFetch(qB, at(i), 0)); } uvec4 quadU(uint i) { return texelFetch(qB, at(i), 0); } vec4 clipAt(uint i) { return uintBitsToFloat(texelFetch(qU, at(i), 0)); } uvec4 spA(uint i) { return texelFetch(qU, at(i), 0); }
 float asf(uint u) { return uintBitsToFloat(u); } vec4 unpack8(uint u) { return vec4(float(u & 255u), float((u >> 8u) & 255u), float((u >> 16u) & 255u), float(u >> 24u)) / 255.0; } vec2 unpackUV(uint u) { return vec2(float(u & 65535u), float(u >> 16u)) / 65535.0; }
 `.replace('uniform View2', 'layout(std140) uniform View2');
 const halfFix = s => s.replace(/\bhalf\b/g, 'half_');
-export const quadGLSL = () => { const q = halfFix(toGLSL(BASE + QUAD)), cut = q.indexOf('vec4 quadColor'), end = q.indexOf('struct SO'); return [QUAD_HEAD + q.slice(0, cut) + q.slice(end) + `
+export const quadGLSL = () => {
+  const q = halfFix(toGLSL(BASE + QUAD)),
+    cut = q.indexOf('vec4 quadColor'),
+    end = q.indexOf('struct SO');
+  return [
+    QUAD_HEAD +
+      q.slice(0, cut) +
+      q.slice(end) +
+      `
 out vec2 vU; out vec2 vL; flat out vec2 vH; flat out vec4 vP; flat out vec4 vA; flat out vec4 vB; flat out uint vK; out vec2 vS; flat out vec4 vCl;
 void main() { QO o = quad(uint(gl_VertexID)); gl_Position = o.clip; vU = o.uv; vL = o.loc; vH = o.half_; vP = o.par; vA = o.c0; vB = o.c1; vK = o.kind; vS = o.scr; vCl = o.cl; }`,
-QUAD_HEAD + 'uniform sampler2DArray tex; vec4 atlas(vec2 uv, int l) { vec2 s = vec2(textureSize(tex, 0).xy); vec2 a = dFdx(uv) * s; vec2 b = dFdy(uv) * s; float m = 0.5 * log2(max(max(dot(a, a), dot(b, b)), 1e-8)); return textureLod(tex, vec3(uv, float(l & 255)), l > 255 ? 0.0 : clamp(m - 0.25, 0.0, 3.0)); }' + halfFix(toGLSL(BASE)) + q.slice(cut, end) + `
-in vec2 vU; in vec2 vL; flat in vec2 vH; flat in vec4 vP; flat in vec4 vA; flat in vec4 vB; flat in uint vK; in vec2 vS; flat in vec4 vCl; out vec4 o; void main() { o = quadColor(vU, vL, vH, vP, vA, vB, vK, vS, vCl); }`]; };
-export const spriteGLSL = own => [HEAD + `uniform vec4 R; layout(std140) uniform View2 { vec4 a, b, c, d; } U; layout(location=0) in vec2 m; layout(location=1) in vec2 uv; layout(location=2) in vec4 col; layout(location=3) in uint l; out vec2 vU; out vec4 vC; out float vL;
+    QUAD_HEAD +
+      'uniform sampler2DArray tex; vec4 atlas(vec2 uv, int l) { vec2 s = vec2(textureSize(tex, 0).xy); vec2 a = dFdx(uv) * s; vec2 b = dFdy(uv) * s; float m = 0.5 * log2(max(max(dot(a, a), dot(b, b)), 1e-8)); return textureLod(tex, vec3(uv, float(l & 255)), l > 255 ? 0.0 : clamp(m - 0.25, 0.0, 3.0)); }' +
+      halfFix(toGLSL(BASE)) +
+      q.slice(cut, end) +
+      `
+in vec2 vU; in vec2 vL; flat in vec2 vH; flat in vec4 vP; flat in vec4 vA; flat in vec4 vB; flat in uint vK; in vec2 vS; flat in vec4 vCl; out vec4 o; void main() { o = quadColor(vU, vL, vH, vP, vA, vB, vK, vS, vCl); }`,
+  ];
+};
+export const spriteGLSL = own => [
+  HEAD +
+    `uniform vec4 R; layout(std140) uniform View2 { vec4 a, b, c, d; } U; layout(location=0) in vec2 m; layout(location=1) in vec2 uv; layout(location=2) in vec4 col; layout(location=3) in uint l; out vec2 vU; out vec4 vC; out float vL;
 void main() { vec2 q = m - U.a.xy, w = vec2(q.x * U.b.x - q.y * U.b.y, q.x * U.b.y + q.y * U.b.x) + U.a.zw; gl_Position = vec4(w.x / U.c.x * 2.0 - 1.0, 1.0 - w.y / U.c.y * 2.0, 0.0, 1.0); vU = uv${own ? ' * R.xy + R.zw' : ''}; vC = vec4(col.rgb * col.a, col.a); vL = float(l & 255u); }`,
-own ? HEAD + 'uniform sampler2D tex; in vec2 vU; in vec4 vC; out vec4 o; void main() { o = texture(tex, vU) * vC; }' : HEAD + 'uniform sampler2DArray tex; uniform float L; in vec2 vU; in vec4 vC; in float vL; out vec4 o; void main() { o = (L < 0.0 ? texture(tex, vec3(vU, floor(vL + 0.5))) : textureLod(tex, vec3(vU, floor(vL + 0.5)), L)) * vC; }'];
+  own
+    ? HEAD + 'uniform sampler2D tex; in vec2 vU; in vec4 vC; out vec4 o; void main() { o = texture(tex, vU) * vC; }'
+    : HEAD +
+      'uniform sampler2DArray tex; uniform float L; in vec2 vU; in vec4 vC; in float vL; out vec4 o; void main() { o = (L < 0.0 ? texture(tex, vec3(vU, floor(vL + 0.5))) : textureLod(tex, vec3(vU, floor(vL + 0.5)), L)) * vC; }',
+];
 const PART_HEAD = `${FRAME_GLSL} uniform usampler2D pB; ivec2 at(uint i) { return ivec2(int(i & 1023u), int(i >> 10u)); } vec4 partAt(uint i) { return uintBitsToFloat(texelFetch(pB, at(i), 0)); } uvec4 partU(uint i) { return texelFetch(pB, at(i), 0); }
 vec4 unpack8(uint u) { return vec4(float(u & 255u), float((u >> 8u) & 255u), float((u >> 16u) & 255u), float(u >> 24u)) / 255.0; } vec3 decode8(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 `;
-export const particleGLSL = d => { const q = toGLSL(BASE + TONE + PARTICLE), cut = q.indexOf('vec4 particleColor'); return [HEAD + PART_HEAD + q.slice(0, cut) + `out vec2 vU; out vec4 vC; flat out uint vK; flat out float vS; void main() { PO o = particle(uint(gl_VertexID)); gl_Position = vec4(o.clip.xy, o.clip.z * 2.0 - o.clip.w, o.clip.w); vU = o.uv; vC = o.col; vK = o.kind; vS = float((gl_VertexID >> 2) & 1023); }`,
-HEAD + FRAME_GLSL + toGLSL(BASE + TONE) + q.slice(cut) + `in vec2 vU; in vec4 vC; flat in uint vK; flat in float vS; out vec4 o; void main() { vec4 c = particleColor(vU, vC, vK, vS); o = ${d.DIRECT ? 'vec4(encode(clamp(c.rgb, 0.0, 1.0)), c.a)' : 'c'}; }`]; };
-export const lineGLSL = d => [HEAD + PART_HEAD + toGLSL(LINE) + `flat out vec4 vC; void main() { LO o = lineV(uint(gl_VertexID)); gl_Position = vec4(o.clip.xy, o.clip.z * 2.0 - o.clip.w, o.clip.w); vC = vec4(${d.DIRECT ? 'o.col.rgb' : 'decode8(o.col.rgb)'} * o.col.a, o.col.a); }`, HEAD + `flat in vec4 vC; out vec4 o; void main() { o = vC; }`];
+export const particleGLSL = d => {
+  const q = toGLSL(BASE + TONE + PARTICLE),
+    cut = q.indexOf('vec4 particleColor');
+  return [
+    HEAD +
+      PART_HEAD +
+      q.slice(0, cut) +
+      `out vec2 vU; out vec4 vC; flat out uint vK; flat out float vS; void main() { PO o = particle(uint(gl_VertexID)); gl_Position = vec4(o.clip.xy, o.clip.z * 2.0 - o.clip.w, o.clip.w); vU = o.uv; vC = o.col; vK = o.kind; vS = float((gl_VertexID >> 2) & 1023); }`,
+    HEAD +
+      FRAME_GLSL +
+      toGLSL(BASE + TONE) +
+      q.slice(cut) +
+      `in vec2 vU; in vec4 vC; flat in uint vK; flat in float vS; out vec4 o; void main() { vec4 c = particleColor(vU, vC, vK, vS); o = ${d.DIRECT ? 'vec4(encode(clamp(c.rgb, 0.0, 1.0)), c.a)' : 'c'}; }`,
+  ];
+};
+export const lineGLSL = d => [
+  HEAD +
+    PART_HEAD +
+    toGLSL(LINE) +
+    `flat out vec4 vC; void main() { LO o = lineV(uint(gl_VertexID)); gl_Position = vec4(o.clip.xy, o.clip.z * 2.0 - o.clip.w, o.clip.w); vC = vec4(${d.DIRECT ? 'o.col.rgb' : 'decode8(o.col.rgb)'} * o.col.a, o.col.a); }`,
+  HEAD + `flat in vec4 vC; out vec4 o; void main() { o = vC; }`,
+];
 
 // ---------- splats: a scene captured from photos, drawn as millions of soft ellipses ----------
 // two rows each: [x y z, colour] [six numbers of its shape, packed in threes of half floats, -]
-export const SPLAT = /* wgsl */`
+export const SPLAT = /* wgsl */ `
 struct PS { clip: vec4f, uv: vec2f, col: vec4f };
 fn splat(v: u32, i: u32) -> PS {
   let a: vec4u = spl(i * 2u); let b: vec4u = spl(i * 2u + 1u); let wp: vec4f = M * vec4f(asf(a.x), asf(a.y), asf(a.z), 1.0); let d: vec3f = wp.xyz - F.cam.xyz; let z: f32 = dot(d, F.fwd.xyz); let col: vec4f = unpack8(a.w);
@@ -1045,25 +1314,86 @@ fn splat(v: u32, i: u32) -> PS {
 }
 fn splatColor(uv: vec2f, col: vec4f) -> vec4f { let r: f32 = dot(uv, uv); if (r > 4.0) { return vec4f(0.0); } let a: f32 = col.a * exp(-r); return vec4f(TO(col.rgb) * a, a); }
 `;
-const splatTone = d => d.DIRECT ? 'fn TO(c: vec3f) -> vec3f { return c; }' : 'fn TO(c: vec3f) -> vec3f { let q: vec3f = decode(min(c, vec3f(0.98))); return q / max(1.3 - q, vec3f(0.14)) * 0.9 / F.misc.z; }';
-export const splatWGSL = d => FRAME_WGSL + `
+const splatTone = d =>
+  d.DIRECT
+    ? 'fn TO(c: vec3f) -> vec3f { return c; }'
+    : 'fn TO(c: vec3f) -> vec3f { let q: vec3f = decode(min(c, vec3f(0.98))); return q / max(1.3 - q, vec3f(0.14)) * 0.9 / F.misc.z; }';
+export const splatWGSL = d =>
+  FRAME_WGSL +
+  `
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var<uniform> M: mat4x4f;
 @group(0) @binding(2) var<storage, read> sB: array<vec4u>;
 fn spl(i: u32) -> vec4u { return sB[i]; } fn asf(u: u32) -> f32 { return bitcast<f32>(u); } fn unpack8(u: u32) -> vec4f { return unpack4x8unorm(u); } fn halves(u: u32) -> vec2f { return unpack2x16float(u); }
-` + BASE + TONE + splatTone(d) + SPLAT + `
+` +
+  BASE +
+  TONE +
+  splatTone(d) +
+  SPLAT +
+  `
 struct V { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) col: vec4f };
 @vertex fn vs(@builtin(vertex_index) v: u32, @location(0) i: u32) -> V { let o = splat(v, i); return V(o.clip, o.uv, o.col); }
 @fragment fn fs(i: V) -> @location(0) vec4f { return splatColor(i.uv, i.col); }`;
-export const splatGLSL = d => [HEAD + FRAME_GLSL + `uniform mat4 M; uniform usampler2D sB; layout(location=6) in uint id; uvec4 spl(uint i) { return texelFetch(sB, ivec2(int(i & 2047u), int(i >> 11u)), 0); } float asf(uint u) { return uintBitsToFloat(u); } vec2 halves(uint u) { return unpackHalf2x16(u); }
-vec4 unpack8(uint u) { return vec4(float(u & 255u), float((u >> 8u) & 255u), float((u >> 16u) & 255u), float(u >> 24u)) / 255.0; }` + toGLSL(BASE + TONE + splatTone(d) + SPLAT) + `out vec2 vU; out vec4 vC; void main() { PS o = splat(uint(gl_VertexID), id); gl_Position = vec4(o.clip.xy, o.clip.z * 2.0 - o.clip.w, o.clip.w); vU = o.uv; vC = o.col; }`,
-HEAD + FRAME_GLSL + toGLSL(BASE + TONE + splatTone(d)) + `in vec2 vU; in vec4 vC; out vec4 o; void main() { float r = dot(vU, vU); if (r > 4.0) discard; float a = vC.a * exp(-r); o = vec4(TO(vC.rgb) * a, a); }`];
+export const splatGLSL = d => [
+  HEAD +
+    FRAME_GLSL +
+    `uniform mat4 M; uniform usampler2D sB; layout(location=6) in uint id; uvec4 spl(uint i) { return texelFetch(sB, ivec2(int(i & 2047u), int(i >> 11u)), 0); } float asf(uint u) { return uintBitsToFloat(u); } vec2 halves(uint u) { return unpackHalf2x16(u); }
+vec4 unpack8(uint u) { return vec4(float(u & 255u), float((u >> 8u) & 255u), float((u >> 16u) & 255u), float(u >> 24u)) / 255.0; }` +
+    toGLSL(BASE + TONE + splatTone(d) + SPLAT) +
+    `out vec2 vU; out vec4 vC; void main() { PS o = splat(uint(gl_VertexID), id); gl_Position = vec4(o.clip.xy, o.clip.z * 2.0 - o.clip.w, o.clip.w); vU = o.uv; vC = o.col; }`,
+  HEAD +
+    FRAME_GLSL +
+    toGLSL(BASE + TONE + splatTone(d)) +
+    `in vec2 vU; in vec4 vC; out vec4 o; void main() { float r = dot(vU, vU); if (r > 4.0) discard; float a = vC.a * exp(-r); o = vec4(TO(vC.rgb) * a, a); }`,
+];
 
 // The same tone curves for the processor: what a colour looks like on screen (0 to 1, still linear), and the light it takes to get there.
 export function toneOf(c, kind) {
-  if (kind < .5) return c.map(x => Math.max(0, Math.min(1, x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14))));
-  if (kind > 3.5 && kind < 4.5) { const y = c.map(v => v / .6), d = (a, b, e, v = y) => a * v[0] + b * v[1] + e * v[2], v = [d(.59719, .35458, .04823), d(.076, .90834, .01566), d(.0284, .13383, .83777)].map(v => (v * (v + .0245786) - .000090537) / (v * (.983729 * v + .432951) + .238081)); return [d(1.60475, -.53108, -.07367, v), d(-.10208, 1.10813, -.00605, v), d(-.00327, -.07276, 1.07602, v)].map(v => Math.max(0, Math.min(1, v))); }
-  if (kind > 4.5) return c.map(x => x / (1 + x)); if (kind > .5 && kind < 1.5) { const d = (a, b, e, v) => a * v[0] + b * v[1] + e * v[2]; let v = [d(.842479, .0784336, .0792237, c), d(.0423282, .878468, .0791661, c), d(.0423756, .0784336, .879142, c)].map(x => { const z = Math.max(0, Math.min(1, (Math.log2(Math.max(x, 1e-10)) + 12.47393) / 16.5)), q = z * z, w = q * q; return 15.5 * w * q - 40.14 * w * z + 31.96 * w - 6.868 * q * z + .4298 * q + .1191 * z - .00232; }); const l = d(.2126, .7152, .0722, v); v = v.map(x => l + (x - l) * 1.25); return [d(1.196879, -.0980208, -.0990297, v), d(-.0528968, 1.151903, -.0989611, v), d(-.0529716, -.0980434, 1.151073, v)].map(x => Math.max(0, Math.min(1, x)) ** 2.2); }
-  if (kind < 2.5) { const m = Math.min(...c), o = m < .08 ? m - 6.25 * m * m : .04, v = c.map(x => x - o), p = Math.max(...v); if (p < .76) return v.map(x => Math.max(0, x)); const n = 1 - .0576 / (p - .52), g = 1 - 1 / (.15 * (p - n) + 1); return v.map(x => x * n / p * (1 - g) + n * g); } return c.map(x => Math.max(0, Math.min(1, x)));
+  if (kind < 0.5) return c.map(x => Math.max(0, Math.min(1, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14))));
+  if (kind > 3.5 && kind < 4.5) {
+    const y = c.map(v => v / 0.6),
+      d = (a, b, e, v = y) => a * v[0] + b * v[1] + e * v[2],
+      v = [d(0.59719, 0.35458, 0.04823), d(0.076, 0.90834, 0.01566), d(0.0284, 0.13383, 0.83777)].map(
+        v => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081),
+      );
+    return [d(1.60475, -0.53108, -0.07367, v), d(-0.10208, 1.10813, -0.00605, v), d(-0.00327, -0.07276, 1.07602, v)].map(v =>
+      Math.max(0, Math.min(1, v)),
+    );
+  }
+  if (kind > 4.5) return c.map(x => x / (1 + x));
+  if (kind > 0.5 && kind < 1.5) {
+    const d = (a, b, e, v) => a * v[0] + b * v[1] + e * v[2];
+    let v = [d(0.842479, 0.0784336, 0.0792237, c), d(0.0423282, 0.878468, 0.0791661, c), d(0.0423756, 0.0784336, 0.879142, c)].map(x => {
+      const z = Math.max(0, Math.min(1, (Math.log2(Math.max(x, 1e-10)) + 12.47393) / 16.5)),
+        q = z * z,
+        w = q * q;
+      return 15.5 * w * q - 40.14 * w * z + 31.96 * w - 6.868 * q * z + 0.4298 * q + 0.1191 * z - 0.00232;
+    });
+    const l = d(0.2126, 0.7152, 0.0722, v);
+    v = v.map(x => l + (x - l) * 1.25);
+    return [d(1.196879, -0.0980208, -0.0990297, v), d(-0.0528968, 1.151903, -0.0989611, v), d(-0.0529716, -0.0980434, 1.151073, v)].map(
+      x => Math.max(0, Math.min(1, x)) ** 2.2,
+    );
+  }
+  if (kind < 2.5) {
+    const m = Math.min(...c),
+      o = m < 0.08 ? m - 6.25 * m * m : 0.04,
+      v = c.map(x => x - o),
+      p = Math.max(...v);
+    if (p < 0.76) return v.map(x => Math.max(0, x));
+    const n = 1 - 0.0576 / (p - 0.52),
+      g = 1 - 1 / (0.15 * (p - n) + 1);
+    return v.map(x => ((x * n) / p) * (1 - g) + n * g);
+  }
+  return c.map(x => Math.max(0, Math.min(1, x)));
 }
-export function lightFor(c, kind, exposure = 1) { if (kind > 2.5 && kind < 3.5) return c.map(v => v / exposure); let x = c.map(v => Math.max(1e-4, v)); const t = c.map(v => Math.min(.985, Math.max(1e-4, v))); for (let i = 0; i < 60; i++) { const y = toneOf(x, kind); x = x.map((v, k) => Math.max(1e-6, v * (t[k] / Math.max(1e-5, y[k])) ** .8)); } return x.map(v => v / exposure); }
+export function lightFor(c, kind, exposure = 1) {
+  if (kind > 2.5 && kind < 3.5) return c.map(v => v / exposure);
+  let x = c.map(v => Math.max(1e-4, v));
+  const t = c.map(v => Math.min(0.985, Math.max(1e-4, v)));
+  for (let i = 0; i < 60; i++) {
+    const y = toneOf(x, kind);
+    x = x.map((v, k) => Math.max(1e-6, v * (t[k] / Math.max(1e-5, y[k])) ** 0.8));
+  }
+  return x.map(v => v / exposure);
+}

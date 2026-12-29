@@ -1,0 +1,12 @@
+{
+  "name": "tachyon-editor",
+  "productName": "Tachyon",
+  "version": "2.1.0",
+  "description": "Make 2D and 3D games. An editor for the Tachyon engine.",
+  "author": "Tachyon",
+  "license": "MIT",
+  "homepage": "https://github.com/Qvzkenzz/tachyon-engine",
+  "type": "module",
+  "main": "main.js",
+  "desktopName": "tachyon.desktop"
+}

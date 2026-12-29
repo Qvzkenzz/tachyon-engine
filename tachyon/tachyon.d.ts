@@ -1,4 +1,4 @@
-// Types for Tachyon 2.0
+// Types for Tachyon 2.1
 export type Vec3 = [number, number, number];
 export type Color = string | [number, number, number, number?];
 export type Place = Vec3 | { world: Vec3 } | { x: number; y: number; z: number };

@@ -15,3 +15,7 @@ Start with `import { create } from './tachyon.js'` and `const app = await create
 - [Examples](examples/): one short page for each idea, from bouncing shapes to a horde and a shared room
 - [Sky Marble](game/): a finished game
 - [Three.js projects](tachyon-three.js): runs a Three.js scene on Tachyon by changing one line
+
+## Editor
+
+- [Tachyon editor](https://tachyon-engine.vercel.app/editor.html): a visual editor for the browser and as a desktop app. It has an MCP server, so an AI can build and test games in it.

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tachyon editor</title>
+<meta name="description" content="A game editor in the browser. Build 2D and 3D games with a scene view, objects, components, scripts, animation and a play button, on a computer or an iPad. Black and white, and out of your way.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Tachyon">
+<link rel="manifest" href="editor.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<div id="app"><p id="boot" role="status">Opening the editor</p></div>
+<script type="module">
+import('./editor.js').then(m => m.start()).catch(e => { console.error(e); const b = document.getElementById('boot'); if (b) b.textContent = 'The editor could not start here. It needs a browser with WebGL 2 or WebGPU. ' + (e?.message || ''); });
+</script>
+</body>
+</html>

@@ -51,6 +51,13 @@ app.update((dt, time) => { /* every frame. dt is seconds, so multiply speeds by 
 7. **Setting `quality`, `dpr` or `backend` by hand.** Leave them on `'auto'`, which adapts to the device.
 8. **Leaving a level behind.** `app.clear()` empties the scene and gives its memory back.
 
+## Games made in the Tachyon editor
+
+A folder with a `project.json` that says `"tachyon": 3` was made in the [Tachyon editor](https://tachyon-engine.vercel.app/editor.html). There the rules above do not apply.
+
+- With the `tachyon` MCP server connected, use its tools: `see`, `change`, `code`, `try`, `look`, `undo`, `help`. Start with `help`. Commands are checked, so a wrong one is refused with the reason and changes nothing.
+- Without it, edit the JSON and scripts in the folder and follow the `AGENTS.md` that is in there.
+
 ## Bringing an existing Three.js project
 
 Change only the line that makes the renderer:

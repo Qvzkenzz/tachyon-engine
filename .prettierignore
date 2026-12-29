@@ -1,0 +1,10 @@
+/dist/
+/site/
+/tachyon/
+/bench/
+/core/
+/docs/
+/types/
+*.json
+*.md
+**/dist/

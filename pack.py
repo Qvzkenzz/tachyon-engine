@@ -43,7 +43,7 @@ app.update(dt => { box.turnY += dt; });
 </html>
 '''
 T['index.html'] = starter
-T['README.md'] = '''# Tachyon 2.0
+T['README.md'] = '''# Tachyon 2.1
 
 A 2D and 3D engine for the web. Write plain JavaScript and the graphics chip does the heavy work.
 
@@ -70,7 +70,10 @@ Double-clicking `index.html` won't work, because browsers only load modules from
 | `check.html` | Tests a phone, tablet or computer in about a minute |
 | `examples/` | One short page for each idea |
 | `game/` | Sky Marble, a finished game |
-| `editor/` | The visual editor |
+
+## The editor
+
+There is a full game editor too, for the browser and as a desktop app: https://tachyon-engine.vercel.app/editor.html
 
 ## With a bundler
 
@@ -86,7 +89,7 @@ MIT. See `LICENSE`. The physics, mesh and sharpening parts have their own licenc
 '''
 T['LICENSE'] = rd(R + '/LICENSE')
 T['THIRD-PARTY.txt'] = rd(R + '/docs/third-party.txt'); T['GUIDE.md'] = guide; T['tachyon.d.ts'] = rd(R + '/types/tachyon.d.ts'); T['AGENTS.md'] = rd(R + '/docs/agents.md'); T['CLAUDE.md'] = 'Read AGENTS.md before writing any code in this project. It says how to use Tachyon, the engine this project is built on.\n\n@AGENTS.md\n'; T['llms.txt'] = rd(R + '/docs/llms.txt'); T['check.html'] = strip(rd(S + 'check.html'))
-T['package.json'] = json.dumps({'name': 'tachyon-web', 'version': '2.0.0', 'description': 'A 2D and 3D engine for the web', 'type': 'module', 'main': 'tachyon.js', 'module': 'tachyon.js', 'types': 'tachyon.d.ts', 'exports': {'.': {'types': './tachyon.d.ts', 'default': './tachyon.js'}, './min': {'types': './tachyon.d.ts', 'default': './tachyon.min.js'}, './three': {'default': './tachyon-three.js'}}, 'license': 'MIT', 'sideEffects': False}, indent=2) + '\n'
+T['package.json'] = json.dumps({'name': 'tachyon-web', 'version': '2.1.0', 'description': 'A 2D and 3D engine for the web', 'type': 'module', 'main': 'tachyon.js', 'module': 'tachyon.js', 'types': 'tachyon.d.ts', 'exports': {'.': {'types': './tachyon.d.ts', 'default': './tachyon.js'}, './min': {'types': './tachyon.d.ts', 'default': './tachyon.min.js'}, './three': {'default': './tachyon-three.js'}}, 'license': 'MIT', 'sideEffects': False}, indent=2) + '\n'
 ex = json.loads(subprocess.run(['node', '--input-type=module', '-e', f"import {{examples}} from '{S}examples.js';console.log(JSON.stringify(examples))"], capture_output=True, text=True, check=True).stdout)
 for e in ex: T[f"examples/{e['id']}.html"] = f'''<!DOCTYPE html>
 <html lang="en">
@@ -103,12 +106,11 @@ for e in ex: T[f"examples/{e['id']}.html"] = f'''<!DOCTYPE html>
 </html>
 '''
 T['game/index.html'] = strip(rd(S + 'game.html')); T['game/game.js'] = rd(S + 'game.js').replace("'./tachyon.min.js'", "'../tachyon.min.js'")
-T['editor/index.html'] = strip(rd(S + 'editor.html')); T['editor/editor.js'] = rd(S + 'editor.js').replace("from './tachyon.min.js'", "from '../tachyon.min.js'")
 F = {f: f for f in ['tachyon.js', 'tachyon.min.js', 'tachyon-mesh.js', 'tachyon-three.js', 'rapier3d.js', 'rapier2d.js']}
 for k, v in T.items(): wr(P + k, v)
 for k in F: shutil.copy(S + k, P + k)
 wr(S + 'pack.json', json.dumps({'text': T, 'files': F}))
-os.makedirs(R + '/pkg', exist_ok=True); z = R + '/pkg/tachyon-2.0.zip'
+os.makedirs(R + '/pkg', exist_ok=True); z = R + '/pkg/tachyon-2.1.zip'
 with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as o:
     for d, _, fs in os.walk(P):
         for f in sorted(fs): p = os.path.join(d, f); o.write(p, os.path.relpath(p, R))

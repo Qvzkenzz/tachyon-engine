@@ -1,18 +1,34 @@
 {
   "name": "tachyon-engine",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "A 2D and 3D engine for the web",
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "core": "node core/build.mjs",
-    "build": "node build.mjs && python3 bench/build.py && python3 pack.py"
+    "dev": "node editor/serve.mjs",
+    "build": "node build.mjs && python3 bench/build.py && python3 pack.py && node editor/build.mjs",
+    "test": "node --test editor/test.mjs",
+    "desktop": "node editor/desktop/build.mjs && npx --yes electron-builder@26.18.0 --projectDir . --config editor/desktop/builder.json --publish never",
+    "core": "node core/build.mjs"
   },
   "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
     "@dimforge/rapier2d-compat": "^0.21.0",
     "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@lezer/highlight": "^1.2.5",
+    "acorn": "^8.19.2",
+    "codemirror": "^6.0.2",
     "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
     "meshoptimizer": "^1.3.0"
   }
 }

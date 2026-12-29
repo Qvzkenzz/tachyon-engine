@@ -1,34 +1,23 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <title>Tachyon editor</title>
-<meta name="description" content="A visual scene editor for the Tachyon web engine. Add shapes, lights and 3D models, move, turn and resize them, choose colours, physics and behaviours, press Play to try the scene, then copy the finished code.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#14191f);--ink:light-dark(#12181f,#eef2f5);--dim:light-dark(#57616c,#a3adb8);--line:light-dark(#d9dfe5,#2c343d);--soft:light-dark(#f1f4f6,#1e252d);--hot:#ff5a36;--teal:#12a59d}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0;overflow:hidden}
-body{background:var(--bg);color:var(--ink);font:15px/1.4 Archivo,system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 300px;grid-template-areas:"top top" "view side" "add side"}
-button,input,select,textarea{font:inherit;color:inherit}button{min-height:44px;border:0;border-radius:10px;background:none;padding:0 12px;font-weight:650;cursor:pointer;white-space:nowrap}button:hover{background:var(--soft)}button:disabled{opacity:.35;cursor:default}
-:focus-visible{outline:3px solid var(--teal);outline-offset:1px}[aria-pressed=true]{background:var(--soft)}.go{background:var(--hot)!important;color:#fff;padding:0 20px}
-#top,#add{display:flex;gap:4px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:6px 8px}#top{grid-area:top;border-bottom:1px solid var(--line)}#add{grid-area:add;border-top:1px solid var(--line)}#top>*,#add>*{flex:none}
-.sep{width:1px;height:24px;background:var(--line);margin:0 4px}
-#view{grid-area:view;position:relative;background:#a9c4d6;overflow:hidden}#msg{position:absolute;left:12px;top:12px;right:12px;font-weight:650;color:#fff;text-shadow:0 1px 3px #0009;pointer-events:none}
-#side{grid-area:side;border-left:1px solid var(--line);overflow:auto;padding:14px}#side h2{font-size:17px;margin:0 0 10px;font-weight:750}#side h2:not(:first-child){margin-top:20px}
-.f{display:grid;grid-template-columns:86px minmax(0,1fr);gap:8px;align-items:center;margin:0 0 8px}.f>span{color:var(--dim)}.f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-input:not([type=color],[type=range],[type=checkbox]),select,textarea{width:100%;min-height:40px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 9px;font-size:16px}input[type=number]{appearance:textfield;padding:0 6px!important;text-align:center}input::-webkit-inner-spin-button{appearance:none;margin:0}input[type=color]{width:100%;height:40px;border:1px solid var(--line);border-radius:9px;background:none;padding:4px}input[type=range]{width:100%;height:40px;accent-color:var(--hot)}
-.list{display:grid;gap:2px}.list button{text-align:left;min-height:38px;overflow:hidden;text-overflow:ellipsis;font-weight:500}
-dialog{border:0;border-radius:16px;padding:18px;background:var(--bg);color:var(--ink);width:min(720px,calc(100vw - 24px));max-height:calc(100vh - 24px)}dialog::backdrop{background:#0008}dialog h2{margin:0 0 6px;font-size:21px}dialog p{margin:0 0 10px;color:var(--dim)}pre{margin:0;overflow:auto;max-height:52vh;background:var(--soft);border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;user-select:text}dialog menu{display:flex;gap:8px;justify-content:flex-end;padding:0;margin:12px 0 0;flex-wrap:wrap}
-@media(max-width:720px){body{grid-template:auto minmax(0,1fr) auto minmax(0,36vh)/minmax(0,1fr);grid-template-areas:"top" "view" "add" "side"}#side{border-left:0;border-top:1px solid var(--line)}body.play #side,body.play #add{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-</style></head><body>
-<nav id="top" aria-label="Tools"><button class="go" id="play">Play</button><i class="sep"></i><button data-tool="move">Move</button><button data-tool="turn">Turn</button><button data-tool="size">Size</button><button id="snap" aria-pressed="true">Snap</button><i class="sep"></i><button id="undo">Undo</button><button id="redo">Redo</button><button id="copy">Duplicate</button><button id="kill">Delete</button><i class="sep"></i><button id="new">New</button><button id="code">Get the code</button></nav>
-<main id="view"><div id="msg" role="status">Loading the editor</div></main>
-<nav id="add" aria-label="Add"></nav>
-<aside id="side" aria-label="Settings"></aside>
-<dialog id="dlg"><h2></h2><p></p><pre tabindex="0"></pre><menu></menu></dialog>
-<input type="file" id="file" accept=".glb,.gltf" hidden>
+<meta name="description" content="A game editor in the browser. Build 2D and 3D games with a scene view, objects, components, scripts, animation and a play button, on a computer or an iPad. Black and white, and out of your way.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Tachyon">
+<link rel="manifest" href="editor.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<div id="app"><p id="boot" role="status">Opening the editor</p></div>
 <script type="module">
-{ const msg = document.getElementById('msg'); import('./editor.js').then(() => { msg.textContent = ''; }, e => { console.error(e); msg.textContent = 'The editor could not start here. It needs a browser with WebGPU or WebGL 2.'; }); }
+import('./editor.js').then(m => m.start()).catch(e => { console.error(e); const b = document.getElementById('boot'); if (b) b.textContent = 'The editor could not start here. It needs a browser with WebGL 2 or WebGPU. ' + (e?.message || ''); });
 </script>
-</body></html>
+</body>
+</html>

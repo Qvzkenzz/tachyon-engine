@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Tachyon web engine</title>
-<meta name="description" content="Home of Tachyon, a 2D and 3D game and app engine for web browsers. Play a sample marble game, build a scene in a visual editor, edit live code examples, change a Three.js project over, check how it runs on a device, read the guide and download the engine. Opens on a live scene of thousands of paper planes over sunset dunes, with coral and teal sections.">
+<meta name="description" content="Home of Tachyon, a 2D and 3D game and app engine for web browsers. Play a sample marble game, make games in a visual editor that runs in the browser and as a desktop app, edit live code examples, change a Three.js project over, check how it runs on a device, read the guide and download the engine. Opens on a live scene of thousands of paper planes over sunset dunes, with coral and teal sections.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap" rel="stylesheet">
 <style>
@@ -27,19 +27,22 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-item
 </style>
 <nav aria-label="Page"><a href="#top">Tachyon</a><a href="#play">Play</a><a href="#editor">Editor</a><a href="#learn">Learn</a><a href="#three">Three.js</a><a href="#docs">Guide</a><a href="#speed">Speed</a><a href="#check">Check</a><a href="#get">Get it</a></nav>
 <header class="hero" id="top"><div><h1>Tachyon</h1><p>A 2D and 3D engine for the web. Write plain JavaScript and the graphics chip does the heavy work.</p>
-<div class="row"><a class="btn hot" href="#play">Play the sample game</a><a class="btn" href="#editor">Open the editor</a><label for="planes"><span id="planesN">Paper planes</span><input type="range" id="planes" min="1000" max="100000" step="1000" value="8000"></label></div></div></header>
+<div class="row"><a class="btn hot" href="#play">Play the sample game</a><a class="btn" data-go="editor" href="editor.html">Open the editor</a><label for="planes"><span id="planesN">Paper planes</span><input type="range" id="planes" min="1000" max="100000" step="1000" value="8000"></label></div></div></header>
 
 <style>
 .stage{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#24343c 50%/cover;margin-top:22px;width:100%}.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}.stage .start{position:absolute;inset:0;margin:auto;width:max-content;height:58px;font-size:18px;padding:0 30px;box-shadow:0 10px 40px #0005}.big{display:flex;margin-top:12px}#play .big{background:#fdf5ea;color:#17201f}
 .stage.full{position:fixed;inset:0;z-index:20;border-radius:0;aspect-ratio:auto;margin:0;max-width:none;height:100%;background:#17201f}.stage.full iframe{top:50px;height:calc(100% - 50px)}.stage.full .big{position:absolute;top:3px;right:6px;margin:0;min-height:44px;background:none!important;color:#fff!important}.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px 48px;align-items:end}.two p{margin:0}
 @media(max-width:760px){.stage{aspect-ratio:3/4}.two{grid-template-columns:minmax(0,1fr)}.two p{margin-top:6px}}
-#play{background:var(--deep);color:#fdf5ea}#play .stage{background-image:url(game.jpg)}#editor .stage{background-image:url(editor.jpg)}
+#play{background:var(--deep);color:#fdf5ea}#play .stage{background-image:url(game.jpg)}
 </style>
 <section id="play"><div class="two"><h2>Sky Marble, a small finished game</h2><p>Three levels with physics, sound, music, menus, saved times, and touch, keyboard and gamepad controls. The whole game is one /*LINES*/ KB file, and it comes with the download.</p></div>
 <div class="stage" data-src="game.html" data-name="Sky Marble"><button class="start hot">Play Sky Marble</button></div></section>
 
-<section id="editor"><div class="two"><h2>Build a scene without writing code</h2><p class="dim">Add shapes, lamps and your own 3D models. Give them physics and a job, press Play, then take the finished code. Your scene is kept in this browser.</p></div>
-<div class="stage" data-src="editor.html" data-name="Tachyon editor"><button class="start hot">Open the editor</button></div></section>
+<style>.shot{display:block;margin-top:22px;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/10;box-shadow:0 0 0 1px var(--line)}.shot img{width:100%;height:100%;display:block;object-fit:cover}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 48px;margin-top:30px}.g3 p{margin:0}@media(max-width:760px){.g3{grid-template-columns:minmax(0,1fr)}.shot{aspect-ratio:4/3}.shot img{object-position:35% 0}}</style>
+<section id="editor"><div class="two"><h2>Make games in the editor</h2><p class="dim">Scenes, ready-made parts, scripts, animation, terrain and export, in a plain black and white editor that works like Unity. Use it here, on an iPad, or as an app on your computer.</p></div>
+<a class="shot" data-go="editor" href="editor.html"><img src="editor.jpg" width="2000" height="1250" loading="lazy" alt="The Tachyon editor with a small island open: a list of objects on the left, the 3D scene in the middle, settings on the right and ready-made parts below"></a>
+<div class="row"><a class="btn hot" data-go="editor" href="editor.html">Open the editor</a><a class="btn" data-go="app" href="https://github.com/Qvzkenzz/tachyon-engine/releases/latest">Get the desktop app</a></div>
+<div class="g3"><div><h3>Starts from something that works</h3><p class="dim">Pick one of five small games, or an empty scene. Add from 31 ready-made parts and 24 scripts, then change all of it.</p></div><div><h3>AIs can build in it</h3><p class="dim">Connect Claude, Cursor or another AI app. Each change is checked before it goes in, the AI can play the game to test it, and you can undo everything.</p></div><div><h3>The games are yours</h3><p class="dim">Export a website, or one file that opens with a double-click. The desktop app keeps each game as an ordinary folder.</p></div></div></section>
 
 <style>
 #learn{background:var(--soft)}.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:20px}.tabs button{flex:none;min-height:44px;padding:0 16px;background:none;color:var(--ink);font-weight:600}.tabs [aria-selected=true]{background:var(--ink);color:var(--bg)}
@@ -77,9 +80,9 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-item
 <div class="stage" data-src="check.html" data-name="Device check"><button class="start hot">Open the check</button></div></section>
 
 <style>#get ol{padding-left:22px;max-width:64ch}#get li{margin:8px 0}.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 56px;margin-top:20px}@media(max-width:760px){.g2{grid-template-columns:minmax(0,1fr)}}footer{padding:26px max(5vw,18px) 40px;border-top:1px solid var(--line);font-size:15px;color:var(--dim)}footer p{margin:6px 0 0;max-width:90ch}</style>
-<section id="get"><h2>Get Tachyon 2.0</h2><div class="g2"><div><p>The download has the engine, physics, the Three.js layer, types for your code editor, rules for AI agents, this guide, a starter page, the game and every example. It is free to use in anything, including things you sell.</p><div class="row"><button class="hot" id="dl">Download the engine</button><button id="starter">Copy a starter page</button></div><p class="dim" id="dlN" role="status"></p></div>
+<section id="get"><h2>Get Tachyon 2.1</h2><div class="g2"><div><p>The download has the engine, physics, the Three.js layer, types for your code editor, rules for AI agents, this guide, a starter page, the game and every example. It is free to use in anything, including things you sell.</p><div class="row"><button class="hot" id="dl">Download the engine</button><button id="starter">Copy a starter page</button></div><p class="dim" id="dlN" role="status"></p></div>
 <ol><li>Unzip it and open the folder in your code editor.</li><li>In a terminal, run <code>npx serve</code> there and open the address it shows.</li><li>Change <code>index.html</code>. Refresh to see it.</li><li>When it’s ready, put the folder on any static host, such as Netlify, Vercel or GitHub Pages.</li></ol></div></section>
-<footer><p>Tachyon is under the MIT licence. Physics is Rapier (Apache 2.0). Mesh simplifying is meshoptimizer (MIT). Sharpening follows AMD’s FSR 1 (MIT).</p><p>Checked in Chrome, Firefox and WebKit, the engine inside Safari, on a computer without a graphics card. This version has not been tried on a real phone or iPad yet.</p></footer>
+<footer><p>Tachyon is under the MIT licence. Physics is Rapier (Apache 2.0). Mesh simplifying is meshoptimizer (MIT). Sharpening follows AMD’s FSR 1 (MIT). The editor also uses CodeMirror, acorn and fflate (MIT) and the Archivo typeface (OFL).</p><p>Checked in Chrome, Firefox and WebKit, the engine inside Safari, on a computer without a graphics card. This version has not been tried on a real phone or iPad yet.</p></footer>
 
 <script type="module">
 {

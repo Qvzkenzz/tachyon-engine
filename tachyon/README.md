@@ -1,4 +1,4 @@
-# Tachyon 2.0
+# Tachyon 2.1
 
 A 2D and 3D engine for the web. Write plain JavaScript and the graphics chip does the heavy work.
 
@@ -25,7 +25,10 @@ Double-clicking `index.html` won't work, because browsers only load modules from
 | `check.html` | Tests a phone, tablet or computer in about a minute |
 | `examples/` | One short page for each idea |
 | `game/` | Sky Marble, a finished game |
-| `editor/` | The visual editor |
+
+## The editor
+
+There is a full game editor too, for the browser and as a desktop app: https://tachyon-engine.vercel.app/editor.html
 
 ## With a bundler
 

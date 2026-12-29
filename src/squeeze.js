@@ -78,55 +78,306 @@ void main() {
   T = see ? trits(uvec4(c1.b, c0.a, c1.a, 0u), 0u) : trits(uvec4(c1.b, 0u, 0u, 0u), 0u); put(l1.b | (T & 3u) << 6, 8, at); if (see) { put(l0.a | (T >> 2 & 3u) << 6, 8, at + 8); put(l1.a | (T >> 4 & 1u) << 6, 7, at + 16); }
   for (int i = 0; i < 16; i++) { uint x = uint(W[i] + 0.5); if (see) put((x & 1u) << 2 | (x & 2u) | x >> 2, 3, 125 - 3 * i); else put((x & 1u) << 3 | (x & 2u) << 1 | (x >> 1 & 2u) | x >> 3, 4, 124 - 4 * i); }
   o = B;
-}`, SQ_VS = `#version 300 es
+}`,
+  SQ_VS = `#version 300 es
 void main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }`;
 // Tables the shader looks things up in. Row 0: for every wanted value 0..255 the nearest one a block can hold (192 of them);
 // row 1: five base-3 digits packed together; rows 2 and 3: the same for 40 values and base-5 digits; row 4: ways of splitting
 // a block in two, as sixteen bits and the number that asks for it. ASTC has 437 different ones; these 128 do nearly all the
 // good.
-var SPLITS = [28,17,78,39,20,16,107,43,72,116,149,204,359,210,156,246,29,8,2,976,476,198,877,993,62,325,10,389,324,183,194,48,24,766,553,53,836,529,888,50,478,293,479,36,137,232,684,161,833,253,131,307,66,114,818,249,44,30,812,329,567,601,89,61,207,828,695,639,471,511,799,47,534,339,987,37,475,171,988,280,68,404,593,594,418,91,262,703,373,99,264,69,756,484,578,619,273,807,9,899,124,959,211,181,504,143,100,281,881,666,344,441,245,625,73,542,773,351,999,726,716,605,226,673,184,890,90,94];
+var SPLITS = [
+  28, 17, 78, 39, 20, 16, 107, 43, 72, 116, 149, 204, 359, 210, 156, 246, 29, 8, 2, 976, 476, 198, 877, 993, 62, 325, 10, 389, 324, 183,
+  194, 48, 24, 766, 553, 53, 836, 529, 888, 50, 478, 293, 479, 36, 137, 232, 684, 161, 833, 253, 131, 307, 66, 114, 818, 249, 44, 30, 812,
+  329, 567, 601, 89, 61, 207, 828, 695, 639, 471, 511, 799, 47, 534, 339, 987, 37, 475, 171, 988, 280, 68, 404, 593, 594, 418, 91, 262, 703,
+  373, 99, 264, 69, 756, 484, 578, 619, 273, 807, 9, 899, 124, 959, 211, 181, 504, 143, 100, 281, 881, 666, 344, 441, 245, 625, 73, 542,
+  773, 351, 999, 726, 716, 605, 226, 673, 184, 890, 90, 94,
+];
 var sqTable = () => {
-  const pat = new Map(), hash = (p) => { p = (p ^ p >>> 15) >>> 0; p = (p - (p << 17)) >>> 0; p = (p + (p << 7)) >>> 0; p = (p + (p << 4)) >>> 0; p = (p ^ p >>> 5) >>> 0; p = (p + (p << 16)) >>> 0; p = (p ^ p >>> 7) >>> 0; p = (p ^ p >>> 3) >>> 0; p = (p ^ p << 6) >>> 0; return (p ^ p >>> 17) >>> 0; };
-  for (const n of SPLITS) { const seed = n + 1024, r = hash(seed), k = (s) => { const v = r >>> s & 15; return v * v; }, a1 = seed & 1 ? (seed & 2 ? 4 : 5) : 5, a2 = seed & 1 ? 5 : seed & 2 ? 4 : 5, s1 = k(0) >> a1, s2 = k(4) >> a2, s3 = k(8) >> a1, s4 = k(12) >> a2; let m = 0; for (let i = 0; i < 16; i++) { const x = (i & 3) * 2, y = (i >> 2) * 2; if ((s1 * x + s2 * y + (r >>> 14) & 63) < (s3 * x + s4 * y + (r >>> 10) & 63)) m |= 1 << i; } pat.set(m, n); }
-  const near = (o, at, n, real) => { const R = Array.from({ length: n }, (_, q) => real(q)); for (let v = 0; v < 256; v++) { let k = 0; for (let q = 1; q < n; q++) if (Math.abs(R[q] - v) < Math.abs(R[k] - v)) k = q; o[at + v] = k | R[k] << 8; } }, fin = (t, a) => { const A2 = a ? 511 : 0; return (A2 & 128) | (t ^ A2) >> 2; };
-  const rows = 4 + Math.ceil(pat.size / 256), o = new Uint32Array(256 * rows); near(o, 0, 192, (q) => { const x = q >> 1 & 31; return fin((q >> 6) * 5 + (x << 4 | x >> 4), q & 1); }); near(o, 512, 40, (q) => { const x = q >> 1 & 3, c = x >> 1; return fin((q >> 3) * 26 + (x << 7 | x << 1 | c), q & 1); });
-  for (let T2 = 255; T2 >= 0; T2--) { let C, t0, t1, t2, t3, t4; if ((T2 >> 2 & 7) === 7) { C = (T2 >> 5) << 2 | (T2 & 3); t4 = t3 = 2; } else { C = T2 & 31; if ((T2 >> 5 & 3) === 3) { t4 = 2; t3 = T2 >> 7; } else { t4 = T2 >> 7; t3 = T2 >> 5 & 3; } } if ((C & 3) === 3) { t2 = 2; t1 = C >> 4; t0 = (C >> 3 & 1) << 1 | (C >> 2 & 1 & ~(C >> 3 & 1)); } else if ((C >> 2 & 3) === 3) { t2 = 2; t1 = 2; t0 = C & 3; } else { t2 = C >> 4; t1 = C >> 2 & 3; t0 = (C >> 1 & 1) << 1 | (C & 1 & ~(C >> 1 & 1)); } o[256 + t0 + 3 * t1 + 9 * t2 + 27 * t3 + 81 * t4] = T2; }
-  for (let q = 127; q >= 0; q--) { let a, b, c; const lo = q & 1; if ((q >> 1 & 3) === 3 && !(q >> 5)) { c = lo << 2 | (q >> 4 & 1 & ~lo) << 1 | (q >> 3 & 1 & ~lo); a = b = 4; } else { let C; if ((q >> 1 & 3) === 3) { c = 4; C = (q >> 3 & 3) << 3 | (~(q >> 5) & 3) << 1 | lo; } else { c = q >> 5; C = q & 31; } if ((C & 7) === 5) { b = 4; a = C >> 3; } else { b = C >> 3; a = C & 7; } } o[768 + a + 5 * b + 25 * c] = q; }
-  let i = 1024; for (const [m, n] of pat) o[i++] = (m | n << 16) >>> 0; return { o, rows, n: pat.size };
+  const pat = new Map(),
+    hash = p => {
+      p = (p ^ (p >>> 15)) >>> 0;
+      p = (p - (p << 17)) >>> 0;
+      p = (p + (p << 7)) >>> 0;
+      p = (p + (p << 4)) >>> 0;
+      p = (p ^ (p >>> 5)) >>> 0;
+      p = (p + (p << 16)) >>> 0;
+      p = (p ^ (p >>> 7)) >>> 0;
+      p = (p ^ (p >>> 3)) >>> 0;
+      p = (p ^ (p << 6)) >>> 0;
+      return (p ^ (p >>> 17)) >>> 0;
+    };
+  for (const n of SPLITS) {
+    const seed = n + 1024,
+      r = hash(seed),
+      k = s => {
+        const v = (r >>> s) & 15;
+        return v * v;
+      },
+      a1 = seed & 1 ? (seed & 2 ? 4 : 5) : 5,
+      a2 = seed & 1 ? 5 : seed & 2 ? 4 : 5,
+      s1 = k(0) >> a1,
+      s2 = k(4) >> a2,
+      s3 = k(8) >> a1,
+      s4 = k(12) >> a2;
+    let m = 0;
+    for (let i = 0; i < 16; i++) {
+      const x = (i & 3) * 2,
+        y = (i >> 2) * 2;
+      if (((s1 * x + s2 * y + (r >>> 14)) & 63) < ((s3 * x + s4 * y + (r >>> 10)) & 63)) m |= 1 << i;
+    }
+    pat.set(m, n);
+  }
+  const near = (o, at, n, real) => {
+      const R = Array.from({ length: n }, (_, q) => real(q));
+      for (let v = 0; v < 256; v++) {
+        let k = 0;
+        for (let q = 1; q < n; q++) if (Math.abs(R[q] - v) < Math.abs(R[k] - v)) k = q;
+        o[at + v] = k | (R[k] << 8);
+      }
+    },
+    fin = (t, a) => {
+      const A2 = a ? 511 : 0;
+      return (A2 & 128) | ((t ^ A2) >> 2);
+    };
+  const rows = 4 + Math.ceil(pat.size / 256),
+    o = new Uint32Array(256 * rows);
+  near(o, 0, 192, q => {
+    const x = (q >> 1) & 31;
+    return fin((q >> 6) * 5 + ((x << 4) | (x >> 4)), q & 1);
+  });
+  near(o, 512, 40, q => {
+    const x = (q >> 1) & 3,
+      c = x >> 1;
+    return fin((q >> 3) * 26 + ((x << 7) | (x << 1) | c), q & 1);
+  });
+  for (let T2 = 255; T2 >= 0; T2--) {
+    let C, t0, t1, t2, t3, t4;
+    if (((T2 >> 2) & 7) === 7) {
+      C = ((T2 >> 5) << 2) | (T2 & 3);
+      t4 = t3 = 2;
+    } else {
+      C = T2 & 31;
+      if (((T2 >> 5) & 3) === 3) {
+        t4 = 2;
+        t3 = T2 >> 7;
+      } else {
+        t4 = T2 >> 7;
+        t3 = (T2 >> 5) & 3;
+      }
+    }
+    if ((C & 3) === 3) {
+      t2 = 2;
+      t1 = C >> 4;
+      t0 = (((C >> 3) & 1) << 1) | ((C >> 2) & 1 & ~((C >> 3) & 1));
+    } else if (((C >> 2) & 3) === 3) {
+      t2 = 2;
+      t1 = 2;
+      t0 = C & 3;
+    } else {
+      t2 = C >> 4;
+      t1 = (C >> 2) & 3;
+      t0 = (((C >> 1) & 1) << 1) | (C & 1 & ~((C >> 1) & 1));
+    }
+    o[256 + t0 + 3 * t1 + 9 * t2 + 27 * t3 + 81 * t4] = T2;
+  }
+  for (let q = 127; q >= 0; q--) {
+    let a, b, c;
+    const lo = q & 1;
+    if (((q >> 1) & 3) === 3 && !(q >> 5)) {
+      c = (lo << 2) | (((q >> 4) & 1 & ~lo) << 1) | ((q >> 3) & 1 & ~lo);
+      a = b = 4;
+    } else {
+      let C;
+      if (((q >> 1) & 3) === 3) {
+        c = 4;
+        C = (((q >> 3) & 3) << 3) | ((~(q >> 5) & 3) << 1) | lo;
+      } else {
+        c = q >> 5;
+        C = q & 31;
+      }
+      if ((C & 7) === 5) {
+        b = 4;
+        a = C >> 3;
+      } else {
+        b = C >> 3;
+        a = C & 7;
+      }
+    }
+    o[768 + a + 5 * b + 25 * c] = q;
+  }
+  let i = 1024;
+  for (const [m, n] of pat) o[i++] = (m | (n << 16)) >>> 0;
+  return { o, rows, n: pat.size };
 };
 // Reads the picture in `from` size by size and hands the packed result over in slices: put(level, first row, width, rows, bytes).
 // A slice is at most 65,536 blocks, so even a slow graphics chip is never kept busy for long.
-GL.prototype.squeezed = function(from, w, h, levels, srgb, put) {
-  const gl = this.gl, T2 = gl.TEXTURE_2D, bw = (w + 3) >> 2, slice = Math.max(16, Math.min(256, 65536 / bw >> 4 << 4)), K = this.sq ||= {}, still = () => { for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(T2, k, gl.NEAREST); };
-  K.idle = 0; if (!K.p) {
-    const p = K.p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, SQ_VS], [gl.FRAGMENT_SHADER, SQ_FS]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) console.warn("Tachyon squeeze:", gl.getShaderInfoLog(x)); gl.attachShader(p, x); gl.deleteShader(x); }
-    gl.linkProgram(p); K.ok = gl.getProgramParameter(p, gl.LINK_STATUS); if (!K.ok) return false; K.u = {}; for (const n of ["S", "Q", "R", "O", "N"]) K.u[n] = gl.getUniformLocation(p, n); K.f = gl.createFramebuffer();
-    const T3 = sqTable(); K.n = T3.n; K.q = gl.createTexture(); this.bind(14, T2, K.q); gl.texStorage2D(T2, 1, gl.R32UI, 256, T3.rows); this.plain(); gl.texSubImage2D(T2, 0, 0, 0, 256, T3.rows, gl.RED_INTEGER, gl.UNSIGNED_INT, T3.o); still();
+GL.prototype.squeezed = function (from, w, h, levels, srgb, put) {
+  const gl = this.gl,
+    T2 = gl.TEXTURE_2D,
+    bw = (w + 3) >> 2,
+    slice = Math.max(16, Math.min(256, ((65536 / bw) >> 4) << 4)),
+    K = (this.sq ||= {}),
+    still = () => {
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(T2, k, gl.NEAREST);
+    };
+  K.idle = 0;
+  if (!K.p) {
+    const p = (K.p = gl.createProgram());
+    for (const [t, s] of [
+      [gl.VERTEX_SHADER, SQ_VS],
+      [gl.FRAGMENT_SHADER, SQ_FS],
+    ]) {
+      const x = gl.createShader(t);
+      gl.shaderSource(x, s);
+      gl.compileShader(x);
+      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) console.warn('Tachyon squeeze:', gl.getShaderInfoLog(x));
+      gl.attachShader(p, x);
+      gl.deleteShader(x);
+    }
+    gl.linkProgram(p);
+    K.ok = gl.getProgramParameter(p, gl.LINK_STATUS);
+    if (!K.ok) return false;
+    K.u = {};
+    for (const n of ['S', 'Q', 'R', 'O', 'N']) K.u[n] = gl.getUniformLocation(p, n);
+    K.f = gl.createFramebuffer();
+    const T3 = sqTable();
+    K.n = T3.n;
+    K.q = gl.createTexture();
+    this.bind(14, T2, K.q);
+    gl.texStorage2D(T2, 1, gl.R32UI, 256, T3.rows);
+    this.plain();
+    gl.texSubImage2D(T2, 0, 0, 0, 256, T3.rows, gl.RED_INTEGER, gl.UNSIGNED_INT, T3.o);
+    still();
   }
   if (!K.ok) return false;
-  if (!(K.w >= bw && K.h >= slice)) { if (K.t) gl.deleteTexture(K.t); K.w = Math.max(bw, K.w || 0); K.h = Math.max(slice, K.h || 0); K.t = gl.createTexture(); this.bind(13, T2, K.t); gl.texStorage2D(T2, 1, gl.RGBA32UI, K.w, K.h); still(); this.bind(13, T2, null); gl.bindFramebuffer(gl.FRAMEBUFFER, K.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T2, K.t, 0); K.ready = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; K.buf = new Uint32Array(K.w * K.h * 4); } if (!K.ready) return false;
-  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); gl.pixelStorei(gl.PACK_ALIGNMENT, 4);
+  if (!(K.w >= bw && K.h >= slice)) {
+    if (K.t) gl.deleteTexture(K.t);
+    K.w = Math.max(bw, K.w || 0);
+    K.h = Math.max(slice, K.h || 0);
+    K.t = gl.createTexture();
+    this.bind(13, T2, K.t);
+    gl.texStorage2D(T2, 1, gl.RGBA32UI, K.w, K.h);
+    still();
+    this.bind(13, T2, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, K.f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T2, K.t, 0);
+    K.ready = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    K.buf = new Uint32Array(K.w * K.h * 4);
+  }
+  if (!K.ready) return false;
+  gl.disable(gl.BLEND);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  gl.colorMask(true, true, true, true);
+  gl.pixelStorei(gl.PACK_ALIGNMENT, 4);
   for (let l = 0; l < levels; l++) {
-    const a = Math.max(1, w >> l), b = Math.max(1, h >> l), W = (a + 3) >> 2, H = (b + 3) >> 2;
+    const a = Math.max(1, w >> l),
+      b = Math.max(1, h >> l),
+      W = (a + 3) >> 2,
+      H = (b + 3) >> 2;
     for (let y = 0; y < H; y += slice) {
-      const n = Math.min(slice, H - y); gl.bindFramebuffer(gl.FRAMEBUFFER, K.f); gl.useProgram(K.p); gl.uniform1i(K.u.S, 12); gl.uniform1i(K.u.Q, 14); gl.uniform1i(K.u.N, K.n); this.bind(14, T2, K.q); this.bind(12, T2, from); gl.bindVertexArray(this.empty); gl.uniform4i(K.u.R, l, a, b, srgb ? 1 : 0); gl.uniform2i(K.u.O, 0, y); gl.viewport(0, 0, W, n); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.readPixels(0, 0, W, n, gl.RGBA_INTEGER, gl.UNSIGNED_INT, K.buf); put(l, y * 4, a, Math.min(n * 4, b - y * 4), new Uint8Array(K.buf.buffer, 0, W * n * 16));
+      const n = Math.min(slice, H - y);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, K.f);
+      gl.useProgram(K.p);
+      gl.uniform1i(K.u.S, 12);
+      gl.uniform1i(K.u.Q, 14);
+      gl.uniform1i(K.u.N, K.n);
+      this.bind(14, T2, K.q);
+      this.bind(12, T2, from);
+      gl.bindVertexArray(this.empty);
+      gl.uniform4i(K.u.R, l, a, b, srgb ? 1 : 0);
+      gl.uniform2i(K.u.O, 0, y);
+      gl.viewport(0, 0, W, n);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.readPixels(0, 0, W, n, gl.RGBA_INTEGER, gl.UNSIGNED_INT, K.buf);
+      put(l, y * 4, a, Math.min(n * 4, b - y * 4), new Uint8Array(K.buf.buffer, 0, W * n * 16));
     }
   }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); return true;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return true;
 };
 // Packs one picture. Gives back the packed one, or nothing if this graphics chip can't do it or got it wrong.
-GL.prototype.squeeze = function(from, w, h, levels, srgb) {
-  if (!this.astc || this.noSqueeze) return null; const gl = this.gl, T2 = gl.TEXTURE_2D, F = srgb ? 0x93D0 : 0x93B0, y = gl.createTexture(); for (let i = 0; i < 9 && gl.getError(); i++); this.bind(15, T2, y); gl.texStorage2D(T2, levels, F, w, h);
-  const ok = this.squeezed(from, w, h, levels, srgb, (l, at, a, b, d) => { this.bind(15, T2, y); gl.compressedTexSubImage2D(T2, l, 0, at, a, b, F, d); }) && !gl.getError() && this.alike(from, y, w, h, levels);
-  if (!ok) { gl.deleteTexture(y); this.noSqueeze = true; console.warn("Tachyon: this graphics chip can't pack pictures, so they stay as they are."); return null; } return y;
+GL.prototype.squeeze = function (from, w, h, levels, srgb) {
+  if (!this.astc || this.noSqueeze) return null;
+  const gl = this.gl,
+    T2 = gl.TEXTURE_2D,
+    F = srgb ? 0x93d0 : 0x93b0,
+    y = gl.createTexture();
+  for (let i = 0; i < 9 && gl.getError(); i++);
+  this.bind(15, T2, y);
+  gl.texStorage2D(T2, levels, F, w, h);
+  const ok =
+    this.squeezed(from, w, h, levels, srgb, (l, at, a, b, d) => {
+      this.bind(15, T2, y);
+      gl.compressedTexSubImage2D(T2, l, 0, at, a, b, F, d);
+    }) &&
+    !gl.getError() &&
+    this.alike(from, y, w, h, levels);
+  if (!ok) {
+    gl.deleteTexture(y);
+    this.noSqueeze = true;
+    console.warn("Tachyon: this graphics chip can't pack pictures, so they stay as they are.");
+    return null;
+  }
+  return y;
 };
 // Do these two show the same thing? Looks at the middle of the full size, and at the whole picture at about 64 dots.
-GL.prototype.alike = function(a, b, w, h, levels) {
-  const gl = this.gl, T2 = gl.TEXTURE_2D, K = this.sq, p = this.prog("peek", () => [FULL_GLSL, HEAD + "uniform sampler2D S; uniform ivec3 A; out vec4 o; void main() { o = texelFetch(S, ivec2(gl_FragCoord.xy) + A.xy, A.z); }"]), n = 64; if (!K.s) { K.s = gl.createTexture(); this.bind(13, T2, K.s); gl.texStorage2D(T2, 1, gl.RGBA8, n, n); K.g = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, K.g); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T2, K.s, 0); this.bind(13, T2, null); }
-  const see = (t, l, x, y, W, H) => { gl.bindFramebuffer(gl.FRAMEBUFFER, K.g); gl.viewport(0, 0, W, H); gl.useProgram(p.id); this.bind(12, T2, t); gl.uniform1i(p.u.S, 12); gl.uniform3i(p.u.A, x, y, l); this.full(p, 0); const o = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, o); return o; };
-  let good = true; for (const l of new Set([0, Math.min(levels - 1, Math.max(0, Math.ceil(Math.log2(Math.max(w, h) / n))))])) { const lw = Math.max(1, w >> l), lh = Math.max(1, h >> l), W = Math.min(n, lw), H = Math.min(n, lh), x = lw - W >> 1, y = lh - H >> 1, A = see(a, l, x, y, W, H), B = see(b, l, x, y, W, H); let d = 0; for (let i = 0; i < A.length; i++) d += Math.abs(A[i] - B[i]); if (d / A.length > 8) good = false; }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); return good;
+GL.prototype.alike = function (a, b, w, h, levels) {
+  const gl = this.gl,
+    T2 = gl.TEXTURE_2D,
+    K = this.sq,
+    p = this.prog('peek', () => [
+      FULL_GLSL,
+      HEAD + 'uniform sampler2D S; uniform ivec3 A; out vec4 o; void main() { o = texelFetch(S, ivec2(gl_FragCoord.xy) + A.xy, A.z); }',
+    ]),
+    n = 64;
+  if (!K.s) {
+    K.s = gl.createTexture();
+    this.bind(13, T2, K.s);
+    gl.texStorage2D(T2, 1, gl.RGBA8, n, n);
+    K.g = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, K.g);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T2, K.s, 0);
+    this.bind(13, T2, null);
+  }
+  const see = (t, l, x, y, W, H) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, K.g);
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(p.id);
+    this.bind(12, T2, t);
+    gl.uniform1i(p.u.S, 12);
+    gl.uniform3i(p.u.A, x, y, l);
+    this.full(p, 0);
+    const o = new Uint8Array(W * H * 4);
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, o);
+    return o;
+  };
+  let good = true;
+  for (const l of new Set([0, Math.min(levels - 1, Math.max(0, Math.ceil(Math.log2(Math.max(w, h) / n))))])) {
+    const lw = Math.max(1, w >> l),
+      lh = Math.max(1, h >> l),
+      W = Math.min(n, lw),
+      H = Math.min(n, lh),
+      x = (lw - W) >> 1,
+      y = (lh - H) >> 1,
+      A = see(a, l, x, y, W, H),
+      B = see(b, l, x, y, W, H);
+    let d = 0;
+    for (let i = 0; i < A.length; i++) d += Math.abs(A[i] - B[i]);
+    if (d / A.length > 8) good = false;
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return good;
 };
 // the working buffers are only needed while loading
-GL.prototype.squeezeDone = function() { const gl = this.gl, K = this.sq; if (!K) return; for (const t of [K.t, K.q, K.s]) if (t) gl.deleteTexture(t); for (const f of [K.f, K.g]) if (f) gl.deleteFramebuffer(f); if (K.p) gl.deleteProgram(K.p); this.sq = null; };
+GL.prototype.squeezeDone = function () {
+  const gl = this.gl,
+    K = this.sq;
+  if (!K) return;
+  for (const t of [K.t, K.q, K.s]) if (t) gl.deleteTexture(t);
+  for (const f of [K.f, K.g]) if (f) gl.deleteFramebuffer(f);
+  if (K.p) gl.deleteProgram(K.p);
+  this.sq = null;
+};
