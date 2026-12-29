@@ -39,6 +39,7 @@ import { sculpt } from './brush.js';
 import { openAi, closeAi, aiOpen, aiInto } from './ai.js';
 import { linkBox, linked } from './link.js';
 import { hub, closeHub, openGame, hubOpen, logo, keepPicture } from './hub.js';
+import { account, canSignIn, signPage } from './account.js';
 import { getApp } from './get.js';
 import { exportBox, saveProject, openProject, versionBox, saveFile } from './files.js';
 import { PARTS, SHAPES } from '../core/schema.js';
@@ -1119,6 +1120,8 @@ export async function start() {
   }, 300000);
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !desk && !window.claude)
     navigator.serviceWorker.register('sw.js').catch(() => {});
+  // the web version asks who you are first. Once: after that it goes straight to your games
+  if (!desk && !account() && !pref.get('guest', false) && (await canSignIn())) await signPage('new', { logo: () => logo(24) });
   const want = new URLSearchParams(location.search).get('open') || (desk ? await desk.opening() : null),
     last = pref.get('last', null);
   if (want && (await openGame(want))) return;

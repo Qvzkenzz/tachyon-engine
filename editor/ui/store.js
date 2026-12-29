@@ -202,18 +202,41 @@ const safe = async (f, g) => {
     }
   return g();
 };
+let owner = null; // the account that is signed in. Each game belongs to one, or to nobody
+export const setOwner = id => {
+  owner = id;
+};
+export const sums = new Map(); // fingerprints of files, to know which ones are online already
+const all = () =>
+  safe(
+    async () =>
+      (await tx('projects', 'readonly', s => s.getAll())).map(({ doc, ...m }) => ({
+        ...m,
+        name: doc.name,
+        scenes: Object.keys(doc.scenes).length,
+      })),
+    () => [...mem.projects.values()].map(({ doc, ...m }) => ({ ...m, name: doc.name })),
+  );
 export const web = {
   kind: 'web',
-  list: () =>
+  list: async () => (await all()).filter(p => (p.owner || null) === owner).sort((a, b) => b.updated - a.updated),
+  loose: async () => (await all()).filter(p => !p.owner), // made before anybody signed in
+  // change what is kept about a game, not the game
+  patch: (id, more) =>
     safe(
-      async () =>
-        (await tx('projects', 'readonly', s => s.getAll())).map(({ doc, ...m }) => ({
-          ...m,
-          name: doc.name,
-          scenes: Object.keys(doc.scenes).length,
-        })),
-      () => [...mem.projects.values()].map(({ doc, ...m }) => ({ ...m, name: doc.name })),
-    ).then(l => l.sort((a, b) => b.updated - a.updated)),
+      async () => {
+        const d = await base();
+        await new Promise((ok, no) => {
+          const t = d.transaction('projects', 'readwrite'),
+            s = t.objectStore('projects'),
+            q = s.get(id);
+          q.onsuccess = () => q.result && s.put({ ...q.result, ...more });
+          t.oncomplete = ok;
+          t.onerror = t.onabort = () => no(t.error);
+        });
+      },
+      () => mem.projects.has(id) && mem.projects.set(id, { ...mem.projects.get(id), ...more }),
+    ),
   load: id =>
     safe(
       () => tx('projects', 'readonly', s => s.get(id)),
@@ -222,26 +245,37 @@ export const web = {
   save: (id, doc, more) =>
     safe(
       async () => {
-        const was = await tx('projects', 'readonly', s => s.get(id));
-        await tx('projects', 'readwrite', s => s.put({ ...was, ...more, id, doc, updated: Date.now() }));
+        const d = await base();
+        await new Promise((ok, no) => {
+          const t = d.transaction('projects', 'readwrite'),
+            s = t.objectStore('projects'),
+            q = s.get(id);
+          q.onsuccess = () => s.put({ owner, ...q.result, ...more, id, doc, updated: Date.now() });
+          t.oncomplete = ok;
+          t.onerror = t.onabort = () => no(t.error);
+        });
       },
-      () => mem.projects.set(id, { ...mem.projects.get(id), ...more, id, doc, updated: Date.now() }),
+      () => mem.projects.set(id, { owner, ...mem.projects.get(id), ...more, id, doc, updated: Date.now() }),
     ),
   blob: (id, name) =>
     safe(
       () => tx('blobs', 'readonly', s => s.get(id + '/' + name)),
       () => mem.blobs.get(id + '/' + name),
     ),
-  putBlob: (id, name, b) =>
-    safe(
+  putBlob: (id, name, b) => {
+    sums.delete(id + '/' + name);
+    return safe(
       () => tx('blobs', 'readwrite', s => s.put(b, id + '/' + name)),
       () => mem.blobs.set(id + '/' + name, b),
-    ),
-  dropBlob: (id, name) =>
-    safe(
+    );
+  },
+  dropBlob: (id, name) => {
+    sums.delete(id + '/' + name);
+    return safe(
       () => tx('blobs', 'readwrite', s => s.delete(id + '/' + name)),
       () => mem.blobs.delete(id + '/' + name),
-    ),
+    );
+  },
   remove: id =>
     safe(
       async () => {

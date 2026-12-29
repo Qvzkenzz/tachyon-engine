@@ -1,12 +1,13 @@
 // The start page: your games, and things to start from.
 import { h, icon, menu, ask, sure, toast, coarse, fill } from './dom.js';
-import { S, on, emit, store, enter, newId, flush, view } from './store.js';
+import { S, on, emit, web, store, enter, newId, flush, view } from './store.js';
 import { openProject, packProject, saveFile } from './files.js';
 import { getApp, latest, newer } from './get.js';
 import { shot } from './scene.js';
 import { TEMPLATES, build } from '../core/templates.js';
 import { newDoc } from '../core/doc.js';
 import { cleanName } from '../core/files.js';
+import { account, accountBox, bringHere, canSignIn, games as mine, newerOnline, refresh, removeOnline, signPage, sync } from './account.js';
 
 let box = null,
   news = '';
@@ -29,6 +30,7 @@ export const logo = (s = 22) => {
 };
 export async function hub() {
   if (box) return draw();
+  await Promise.race([findReady, new Promise(r => setTimeout(r, 1500))]);
   if (S.doc) {
     await keepPicture();
     await flush();
@@ -37,6 +39,10 @@ export async function hub() {
   document.body.append(box);
   emit('hub', true);
   await draw();
+  if (account())
+    refresh()
+      .then(draw)
+      .catch(() => {});
   if (desk?.version && !news)
     latest().then(v => {
       if (v && newer(v.version, desk.version)) {
@@ -52,9 +58,9 @@ export function closeHub() {
   emit('hub', false);
 }
 async function draw() {
-  const list = await store()
-    .list()
-    .catch(() => []);
+  const list = await (desk ? store().list() : mine()).catch(() => []),
+    who = account(),
+    sign = !who && (await canSignIn());
   if (!box) return;
   const pick = () => {
     const i = h('input', {
@@ -91,6 +97,10 @@ async function draw() {
           : null,
         news ? h('button.btn', { onclick: getApp }, icon('import', 17), `Update to ${news}`) : null,
         h('button.btn', { onclick: pick }, icon('import', 17), 'Open file'),
+        who ? h('button.btn', { onclick: accountBox }, icon('person', 17), who.name) : null,
+        sign
+          ? h('button.btn.main', { onclick: () => signPage('in', { logo: () => logo(24), back: true }).then(ok => ok && hub()) }, 'Sign in')
+          : null,
         S.doc ? h('button.tb', { 'aria-label': 'Back to the editor', onclick: closeHub }, icon('close')) : null,
       ),
       list.length
@@ -142,6 +152,15 @@ async function draw() {
       h('h2', { style: list.length ? '' : 'margin-top:0' }, list.length ? 'Start something new' : 'What do you want to make?'),
       h(
         'div.g',
+        READY.map(g =>
+          h(
+            'button.card',
+            { onclick: () => ready(g) },
+            h('div.pic', h('img', { src: g.pic, alt: '', draggable: 'false' })),
+            h('span.n', h('span', g.name)),
+            h('small', g.about),
+          ),
+        ),
         Object.keys(TEMPLATES).map(k =>
           h(
             'button.card',
@@ -175,10 +194,12 @@ const options = p => [
     run: async () => {
       const n = await ask('Rename', p.name, 'Name', 'Rename');
       if (!n) return;
+      if (!desk) await bringHere(p.id);
       const r = await store().load(p.id);
       const doc = { ...r.doc, name: n };
       await store().save(p.id, doc);
       if (p.id === S.id) S.doc = doc;
+      emit('saved');
       draw();
     },
   },
@@ -186,6 +207,7 @@ const options = p => [
     label: 'Duplicate',
     icon: 'copy',
     run: async () => {
+      if (!desk) await bringHere(p.id);
       const r = await store().load(p.id),
         id = desk ? await store().fresh(p.name + ' copy') : newId();
       for (const f in r.doc.files) {
@@ -193,6 +215,7 @@ const options = p => [
         if (b) await store().putBlob(id, f, b);
       }
       await store().save(id, { ...r.doc, name: p.name + ' copy' }, { pic: p.pic });
+      emit('saved');
       draw();
     },
   },
@@ -200,6 +223,7 @@ const options = p => [
     label: 'Save as a file',
     icon: 'export',
     run: async () => {
+      if (!desk) await bringHere(p.id);
       const r = await store().load(p.id);
       await saveFile((cleanName(p.name) || 'game') + '.tachyon', await packProject(r.doc, f => store().blob(p.id, f)), 'application/zip');
     },
@@ -218,6 +242,11 @@ const options = p => [
         ))
       )
         return;
+      try {
+        if (!desk) await removeOnline(p.id);
+      } catch (e) {
+        if (e.status !== 401) return toast('It could not be deleted. ' + e.message);
+      }
       await store().remove(p.id);
       if (p.id === S.id) {
         S.doc = null;
@@ -227,8 +256,32 @@ const options = p => [
     },
   },
 ];
+// whole games that come with this copy of the editor. start/games.json lists them, and most copies have none
+let READY = [];
+const findReady = fetch('start/games.json')
+  .then(r => (r.ok ? r.json() : []))
+  .then(l => {
+    READY = l;
+  })
+  .catch(() => {});
+let opening = false;
+async function ready(g) {
+  // a new copy of the game, so the one that came with the editor stays as it is
+  if (opening) return;
+  opening = true;
+  toast(`Opening ${g.name}`);
+  try {
+    const r = await fetch(g.file);
+    if (!r.ok) throw new Error('That game could not be loaded');
+    if (await openProject(await r.blob())) closeHub();
+  } catch (e) {
+    toast(e.message);
+  }
+  opening = false;
+}
 export async function openGame(id) {
   try {
+    if (!desk) await bringHere(id);
     const r = await store().load(id);
     if (!r?.doc) throw new Error('That game could not be found');
     await enter(id, r.doc, { link: r.link });
@@ -251,7 +304,7 @@ export async function fresh(k, name) {
 // the "games" tool: what an AI app uses to see your games, open one or make a new one
 export async function games(a = {}) {
   const say = (text, bad) => ({ text, ...(bad ? { bad } : {}) }),
-    list = await store().list(),
+    list = await (desk ? store().list() : mine()),
     same = (x, y) => String(x).trim().toLowerCase() === String(y).trim().toLowerCase(),
     kinds = Object.keys(TEMPLATES),
     all = () =>
@@ -301,11 +354,28 @@ export async function keepPicture() {
     if (!view().order.length) return;
     const c = await shot({ wide: 480, high: 300 }),
       pic = c.toDataURL('image/jpeg', 0.72);
-    if (pic.length > 2500) await store().save(S.id, S.doc, { pic });
+    if (pic.length > 2500) {
+      if (desk) await store().save(S.id, S.doc, { pic });
+      else {
+        await web.patch(S.id, { pic, newPic: true });
+        sync();
+      }
+    }
   } catch {
     /* no picture then */
   }
 }
+on('account', () => box && draw());
+// coming back to this window: when the open game was changed on another device, show that version
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || desk || !account() || !S.id || S.playing || box) return;
+  try {
+    await refresh();
+    if (await newerOnline(S.id)) await openGame(S.id);
+  } catch {
+    /* no connection */
+  }
+});
 on('saved', () => {
   clearTimeout(pt);
   pt = setTimeout(keepPicture, 6000);

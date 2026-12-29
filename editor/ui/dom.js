@@ -20,7 +20,7 @@ export function h(tag, props, ...kids) {
     else e.setAttribute(k, v === true ? '' : v);
   }
   for (const c of kids.flat(3)) if (c !== null && c !== undefined && c !== false) e.append(c);
-  if (t === 'button' && !e.type_) e.type = 'button';
+  if (t === 'button' && !props?.type) e.type = 'button';
   return e;
 }
 export const fill = (e, ...kids) => {

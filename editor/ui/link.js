@@ -46,6 +46,7 @@ const api = async (path, body) => {
 export const myKey = () => pref.get('ailink', null)?.key || null,
   gone = () => {
     pref.set('ailink', false);
+    emit('ailink', null);
     L = null;
     emit('link', false);
     toast('The AI link has been turned off');
@@ -55,6 +56,7 @@ const attach = () => (attaching = attaching.then(join, join));
 export async function linkOn() {
   const { key } = await api('/hub', {});
   pref.set('ailink', { key });
+  emit('ailink', key);
   await attach();
   if (!L) throw new Error(why || 'The link could not be made. Try again');
 }
@@ -63,7 +65,21 @@ export async function linkUse(address) {
   const key = /([a-z2-9]{32})\/?$/.exec(String(address).trim())?.[1];
   if (!key || !(await api('/open', { key, edit: null })).hub) throw new Error('No link was found at this address');
   pref.set('ailink', { key });
+  emit('ailink', key);
   await attach();
+}
+// signing in brings your link along, and signing out leaves it behind
+export async function linkFrom(key, tell) {
+  const now = myKey();
+  if (key === now) return;
+  if (key) {
+    pref.set('ailink', { key });
+    L = null;
+    shutSocket();
+    await attach();
+  } else if (tell) {
+    if (now) await tell(now);
+  } else pref.set('ailink', false);
 }
 export async function linkOff() {
   const key = myKey();
@@ -72,12 +88,14 @@ export async function linkOff() {
   shutSocket();
   L = null;
   pref.set('ailink', false);
+  emit('ailink', null);
   await keepLink();
   emit('link', false);
 }
 const keepLink = async () => {
   S.link = L && { room: L.room, key: L.key, edit: L.edit, rev: L.rev };
-  await store().save(S.id, S.doc, { link: S.link });
+  const s = store();
+  await (s.patch ? s.patch(S.id, { link: S.link }) : s.save(S.id, S.doc, { link: S.link }));
 };
 const synced = rev => {
   L.rev = rev;
