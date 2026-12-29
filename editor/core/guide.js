@@ -156,6 +156,18 @@ Other scripts: import { helper } from './Tools.js'. The engine: import { shapes 
 You get where the player was, errors with the script and line, what was seen (sounds, effects, scenes) and game.state.`,
   look: () =>
     `look takes a picture of the scene as it is being edited. {"from": [x, y, z], "to": [x, y, z]} places the camera, or {"of": "house"} frames one object, or {"view": "top"}. "labels": true writes the ids on it.`,
+  blender: () => `blender makes a 3D model from a Python script. bpy, bmesh, math, random, Vector and mathutils are there already.
+The scene starts empty. z is up, 1 = 1 metre, the front faces -y. Stand the model on z = 0 with its middle at x = 0, y = 0. It is exported by itself at the end.
+Ready helpers:
+  mat(name, "#8a5a2b", metal=0, rough=0.6, glow=0, alpha=1)   a material that looks the same in the game
+  paint(obj, material)   bevel(obj, size=0.02, steps=2)   smooth(obj, angle=40)   solid(obj) applies modifiers
+  join([a, b, c], "Barrel")   lighter(obj, 3000) fewer triangles
+  bake(obj, size=1024, normal=True, high=None)   needed for materials made of nodes (noise, bricks, wood): games only show pictures. With high=detailed_object it copies fine detail onto a simple shape
+Make it look good: real proportions, a bevel on every hard edge, 3 to 6 matching materials, small parts that tell what it is (handles, bolts, trims, seams), slightly uneven where nature is. Break big flat areas up.
+Keep it light: 500 to 5000 triangles for props, up to 20000 for a main character or a vehicle. Join parts that never move apart.
+Animation: rig with an armature or animate objects, 24 frames a second. Each action becomes an animation with its name.
+Not possible: files, the internet, other programs, bpy.ops.wm, and import or export commands.
+Example: {"name": "crate", "code": "wood = mat('Wood', '#9a6a3c', rough=.8)\\ndark = mat('Dark wood', '#6b4526', rough=.85)\\nbpy.ops.mesh.primitive_cube_add(size=.9, location=(0,0,.5))\\nparts = [bevel(paint(bpy.context.object, wood), .01)]\\nfor x in (-.45,.45):\\n  for y in (-.45,.45):\\n    bpy.ops.mesh.primitive_cube_add(size=1, location=(x,y,.5))\\n    o = bpy.context.object; o.scale = (.12,.12,1); bpy.ops.object.transform_apply(scale=True)\\n    parts.append(bevel(paint(o, dark), .015))\\njoin(parts, 'Crate')"}`,
   unity: () =>
     'If you know another engine:\n' +
     Object.entries(HABITS)

@@ -1,3 +1,6 @@
+3D models are made with Blender (https://www.blender.org), which is free software under the GNU GPL.
+Tachyon starts it as a separate program and does not contain it.
+
 The Tachyon editor includes these open source projects, besides the ones in third-party.txt.
 The desktop app also contains Electron and Chromium. Their licences come with the app, in LICENSE.electron.txt and LICENSES.chromium.html.
 

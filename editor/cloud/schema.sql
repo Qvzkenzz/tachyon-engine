@@ -104,6 +104,24 @@ begin
   return jsonb_build_object('hub', true, 'room', k is not null);
 end $$;
 
+-- count one 3D model made online. 80 a day for one link and 200 for everybody, so the free Blender time lasts the month
+create table if not exists public.tachyon_makes (n bigint generated always as identity primary key, hub uuid not null, at timestamptz not null default now());
+create index if not exists tachyon_makes_at on public.tachyon_makes (at);
+alter table public.tachyon_makes enable row level security;
+revoke all on public.tachyon_makes from anon, authenticated;
+grant select, insert, delete on public.tachyon_makes to service_role;
+create or replace function public.tachyon_make(p_key text) returns text language plpgsql set search_path = '' as $$
+declare h uuid;
+begin
+  select id into h from public.tachyon_hubs where key_hash = p_key;
+  if h is null then return 'none'; end if;
+  delete from public.tachyon_makes where at < now() - interval '1 day';
+  if (select count(*) from public.tachyon_makes where hub = h) >= 80 then return 'link'; end if;
+  if (select count(*) from public.tachyon_makes) >= 200 then return 'all'; end if;
+  insert into public.tachyon_makes (hub) values (h);
+  return 'ok';
+end $$;
+
 -- something only an open editor can do, for the next open editor. 0 when too much is waiting already
 create or replace function public.tachyon_ask(p_room uuid, p_name text, p_args jsonb) returns bigint language plpgsql set search_path = '' as $$
 declare k bigint;
@@ -117,5 +135,5 @@ end $$;
 create or replace function public.tachyon_take(p_room uuid) returns jsonb language sql set search_path = '' as $$
   update public.tachyon_jobs set state = 'taken' where n = (select n from public.tachyon_jobs where room = p_room and state = 'new' and at > now() - interval '2 minutes' order by n limit 1 for update skip locked) returning jsonb_build_object('n', n, 'name', name, 'args', args)
 $$;
-revoke all on function public.tachyon_open(text, text, boolean, integer), public.tachyon_swap(uuid, integer, jsonb, text, jsonb, jsonb, text, text), public.tachyon_new(uuid, text, text, jsonb, text, text), public.tachyon_take(uuid), public.tachyon_ask(uuid, text, jsonb), public.tachyon_size(), public.tachyon_hub(uuid, text, text, text), public.tachyon_join(text, text, boolean) from public, anon, authenticated;
-grant execute on function public.tachyon_open(text, text, boolean, integer), public.tachyon_swap(uuid, integer, jsonb, text, jsonb, jsonb, text, text), public.tachyon_new(uuid, text, text, jsonb, text, text), public.tachyon_take(uuid), public.tachyon_ask(uuid, text, jsonb), public.tachyon_size(), public.tachyon_hub(uuid, text, text, text), public.tachyon_join(text, text, boolean) to service_role;
+revoke all on function public.tachyon_open(text, text, boolean, integer), public.tachyon_swap(uuid, integer, jsonb, text, jsonb, jsonb, text, text), public.tachyon_new(uuid, text, text, jsonb, text, text), public.tachyon_take(uuid), public.tachyon_ask(uuid, text, jsonb), public.tachyon_size(), public.tachyon_hub(uuid, text, text, text), public.tachyon_join(text, text, boolean), public.tachyon_make(text) from public, anon, authenticated;
+grant execute on function public.tachyon_open(text, text, boolean, integer), public.tachyon_swap(uuid, integer, jsonb, text, jsonb, jsonb, text, text), public.tachyon_new(uuid, text, text, jsonb, text, text), public.tachyon_take(uuid), public.tachyon_ask(uuid, text, jsonb), public.tachyon_size(), public.tachyon_hub(uuid, text, text, text), public.tachyon_join(text, text, boolean), public.tachyon_make(text) to service_role;

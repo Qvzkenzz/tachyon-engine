@@ -1,5 +1,5 @@
 // Keeps the editor working without the internet. New versions are fetched first whenever there is a connection.
-const NAME = 'tachyon-editor-825deb2b18',
+const NAME = 'tachyon-editor-9cf7fa0701',
   FILES = [
     'editor.html',
     'editor.css',

@@ -10,6 +10,7 @@ import { help } from '../core/guide.js';
 import { change } from '../core/ops.js';
 import { worldOf, bounds, viewOf } from '../core/doc.js';
 import { linkBox } from './link.js';
+import { blender } from './blender.js';
 
 let box = null,
   talk,
@@ -59,6 +60,10 @@ export const context = (o = {}) => ({
     return tryOut(S.doc, { ...q, scene: q.scene || (S.doc.scenes[S.space] ? S.space : undefined) });
   },
   look: a => look(a),
+  blender: a => {
+    emit('aibusy', 'Making a 3D model');
+    return blender(a);
+  },
 });
 async function look(a) {
   // a picture for an AI
@@ -353,7 +358,7 @@ async function think({ history: past, text, picture, call, signal, say }) {
 async function page({ past, text, picture, call, signal, say }) {
   // Claude, on the account of whoever is looking at this page
   const L = await sample.limits().catch(() => null),
-    T = TOOLS.filter(t => t.name !== 'look'),
+    T = TOOLS.filter(t => t.name !== 'look' && t.name !== 'blender'),
     r = await sample(
       [
         {
@@ -396,7 +401,13 @@ const SAY = {
 };
 
 // ---------- the chat ----------
-const DID = { see: 'Looked at the game', help: 'Read the manual', look: 'Took a picture', undo: 'Took something back' };
+const DID = {
+  see: 'Looked at the game',
+  help: 'Read the manual',
+  look: 'Took a picture',
+  blender: 'Made a 3D model',
+  undo: 'Took something back',
+};
 const row = (ic, t, bad) => h('div.did', { class: 'did' + (bad ? ' bad' : '') }, icon(ic, 15), h('span', t)),
   end = () => {
     talk.scrollTop = talk.scrollHeight;
@@ -427,6 +438,7 @@ async function send(text) {
         try: 'Playing it',
         see: 'Looking at the game',
         look: 'Taking a picture',
+        blender: 'Making a 3D model',
         help: 'Reading the manual',
       }[name] || 'Working';
     const r = await runTool(name, a, context());
@@ -435,7 +447,9 @@ async function send(text) {
       if (!r.bad) wait.before(row('check', a.why || r.text.split('\n')[0].replace(/\.$/, '')));
     } else if (name === 'try')
       wait.before(row(r.bad ? 'warn' : 'play', r.bad ? 'Played it and found something to fix' : 'Played it. No errors'));
-    else if (DID[name] && name !== 'help') wait.before(row(name === 'look' ? 'camera' : name === 'undo' ? 'undo' : 'eye', DID[name]));
+    else if (name === 'blender' && r.bad) wait.before(row('warn', 'That model did not work yet'));
+    else if (DID[name] && name !== 'help')
+      wait.before(row(name === 'blender' ? 'cube' : name === 'look' ? 'camera' : name === 'undo' ? 'undo' : 'eye', DID[name]));
     for (const p of r.images || []) wait.before(h('img', { src: URL.createObjectURL(p), alt: 'A picture of the game' }));
     bubble = null;
     shown = all.length;

@@ -11,7 +11,9 @@ const D = path.dirname(fileURLToPath(import.meta.url)),
   A = path.join(D, 'dist/app');
 fs.rmSync(A, { recursive: true, force: true });
 fs.mkdirSync(A + '/site/start', { recursive: true });
-for (const f of ['main.js', 'server.js', 'bridge.js', 'preload.cjs', 'package.json']) fs.copyFileSync(`${D}/${f}`, `${A}/${f}`);
+for (const f of ['main.js', 'server.js', 'bridge.js', 'blender.js', 'preload.cjs', 'package.json'])
+  fs.copyFileSync(`${D}/${f}`, `${A}/${f}`);
+fs.copyFileSync(R + '/editor/blender/run.py', A + '/run.py');
 await es.build({
   entryPoints: [R + '/editor/core/mcp.js'],
   bundle: true,

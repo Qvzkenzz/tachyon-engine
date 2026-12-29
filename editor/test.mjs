@@ -79,7 +79,7 @@ test('a game survives being saved as files', () => {
   }
 });
 test('the AI tools', async () => {
-  assert.equal(TOOLS.length, 7);
+  assert.equal(TOOLS.length, 8);
   const c = ctx();
   let r = await runTool('change', { do: [box] }, c);
   assert.ok(!r.bad, r.text);
@@ -89,7 +89,7 @@ test('the AI tools', async () => {
   r = await runTool('change', { do: [{ remove: 'bax' }] }, c);
   assert.ok(r.bad);
   assert.match(r.text, /box/);
-  for (const n of ['help', 'code', 'undo', 'try', 'look']) assert.equal(typeof (await runTool(n, {}, c)).text, 'string');
+  for (const n of ['help', 'code', 'undo', 'try', 'look', 'blender']) assert.equal(typeof (await runTool(n, {}, c)).text, 'string');
 });
 test('the MCP server answers new and old clients', async () => {
   const call = async () => ({ text: 'hi' });
@@ -106,7 +106,7 @@ test('the MCP server answers new and old clients', async () => {
   assert.equal(a.result.protocolVersion, '2025-06-18');
   a = await answer({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }, { call });
   a = a.body || a;
-  assert.equal(a.result.tools.length, 8);
+  assert.equal(a.result.tools.length, 9);
 });
 test('the online link: a private address, and nothing without it', async () => {
   const h = cloud({ store: memory(), shout: async () => {}, patience: 50 }),

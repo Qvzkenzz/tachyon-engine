@@ -79,6 +79,21 @@ export const TOOLS = [
       space: str('A scene, or prefab:Name'),
     },
   },
+  {
+    name: 'blender',
+    title: 'Make a 3D model',
+    live: true,
+    description:
+      'Make a detailed 3D model with a Blender Python script (bpy). Blender runs hidden, and the model goes into the game\'s Assets as a .glb file, with a picture of it for you. Use it for anything the ready shapes can\'t do well: props, furniture, vehicles, creatures, buildings, rigged and animated models. Call help("blender") once before the first one.',
+    input: {
+      name: str('A name for the model, like barrel. The same name replaces it'),
+      code: str(
+        "The script. The scene starts empty. z is up, metres, the front faces -y, the floor is z = 0. Don't save or export, that happens by itself",
+      ),
+      from: str('Start from this model in Assets, to change it'),
+    },
+    need: ['name', 'code'],
+  },
   { name: 'undo', title: 'Undo', description: 'Take back your last changes.', input: { steps: num('How many. 1 when left out') } },
   {
     name: 'help',
@@ -103,7 +118,8 @@ export const GAMES = {
 };
 // The user can open another game while an AI is working. The first change after that is held back, so that nothing meant
 // for one game ends up in another
-export const writes = (name, a) => name === 'change' || name === 'undo' || (name === 'code' && (a?.code !== undefined || !!a?.edit));
+export const writes = (name, a) =>
+  name === 'change' || name === 'undo' || name === 'blender' || (name === 'code' && (a?.code !== undefined || !!a?.edit));
 export const moved = name => ({
   text: `Nothing was changed, because the user has opened another game: "${name}" is open now. Call see to look at it. If the change is meant for this game, send it again. If it was meant for the other one, ask the user, or open that one with games.`,
   bad: true,
@@ -201,6 +217,9 @@ export async function runTool(name, a, ctx) {
         const { pictures = [], ...rest } = r;
         return { text: played(rest), images: pictures, bad: rest.errors.length > 0 };
       }
+      case 'blender':
+        if (!ctx.blender) throw new Problem('Blender is not available here', 'Build it from the ready shapes with change');
+        return await ctx.blender(a);
       case 'look': {
         const r = await ctx.look({ ...a, space });
         return { text: r.text || 'Here it is.', images: [r.picture] };

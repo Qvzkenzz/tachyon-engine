@@ -7,6 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startServer } from './server.js';
+import { findBlender, runBlender } from './blender.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   SITE = path.join(HERE, 'site'),
@@ -307,6 +308,25 @@ const jobs = {
       args: [path.join(HERE, 'bridge.js')],
       env: { ELECTRON_RUN_AS_NODE: '1', TACHYON_URL: url, TACHYON_TOKEN: s.token },
     };
+  },
+  // Blender without its window. Nothing given: is it here, and is it switched on?
+  async blender(o) {
+    const m = memory();
+    if (o?.pick) {
+      const r = await dialog.showOpenDialog(win, { title: 'Where is Blender?', properties: ['openFile'] });
+      if (!r.canceled) {
+        m.blender = r.filePaths[0];
+        remember();
+      }
+    }
+    if (o?.on !== undefined) {
+      m.blenderOn = !!o.on;
+      remember();
+    }
+    const b = await findBlender(m.blender);
+    if (!o?.code) return { on: !!m.blenderOn, found: !!b.path, version: b.version, why: b.why };
+    if (!m.blenderOn || !b.path) throw new Error('Blender is switched off');
+    return runBlender(b.path, String(o.code), o.from);
   },
   opening: () => {
     const o = opening;

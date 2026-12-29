@@ -496,7 +496,7 @@ export async function bring(files, o = {}) {
     t?.remove();
   }
   if (bad.length) toast(bad.slice(0, 2).join('. ') + (bad.length > 2 ? `, and ${bad.length - 2} more` : ''));
-  if (out.length) {
+  if (out.length && !o.still) {
     emit('dock', 'assets');
     if (!o.quiet && out.length === 1) {
       S.asset = { kind: out[0].kind === 'hdr' ? 'image' : out[0].kind, name: out[0].name };

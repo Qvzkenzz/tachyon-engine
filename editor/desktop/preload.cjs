@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('desk', {
   host: o => job('host', o),
   ask: (u, o) => job('ask', u, o && { method: o.method, headers: o.headers, body: o.body }),
   server: on => job('server', on),
+  blender: o => job('blender', o),
   opening: () => job('opening'),
   look: white => ipcRenderer.send('look', !!white),
   onChanged: f => ipcRenderer.on('changed', (e, m) => f(m)),

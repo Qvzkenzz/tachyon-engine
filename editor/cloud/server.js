@@ -73,6 +73,19 @@ export function cloud({ store, shout, patience = 55000 }) {
       if (!okKey(b.key)) return { hub: false, room: false };
       return store.join(await hash(b.key), okKey(b.edit) ? await hash(b.edit) : null, true);
     },
+    // may this link make one more 3D model today? Asked by the Blender server
+    async make(b) {
+      const r = okKey(b.key) ? await store.make1(await hash(b.key)) : 'none';
+      if (r === 'none') throw new No(404, 'This link has been turned off');
+      if (r !== 'ok')
+        throw new No(
+          429,
+          r === 'link'
+            ? 'You have made as many models online as one link can in a day. Go on tomorrow, or use the desktop app, which has no limit'
+            : 'Everybody together has made too many models online today. Go on tomorrow, or use the desktop app, which has no limit',
+        );
+      return { ok: true };
+    },
     async stop(b) {
       if (okKey(b.key)) await store.stop(await hash(b.key));
       return { ok: true };
@@ -187,7 +200,7 @@ export function cloud({ store, shout, patience = 55000 }) {
             return `Took back ${l.length} ${l.length === 1 ? 'change' : 'changes'}.`;
           },
         };
-      if (name === 'try' || name === 'look') return sign(await forward(name, args));
+      if (name === 'try' || name === 'look' || name === 'blender') return sign(await forward(name, args));
       const out = await runTool(name, args, ctx);
       if (!made) return sign(out);
       doc3(made.doc);
@@ -258,7 +271,8 @@ export function cloud({ store, shout, patience = 55000 }) {
           away: true,
         };
       }
-      if (s > patience) return { text: 'The editor took too long to answer. Try fewer steps.', bad: true };
+      if (s > (name === 'blender' ? Math.max(patience, 125000) : patience))
+        return { text: 'The editor took too long to answer. Try fewer steps.', bad: true };
     }
   }
 
@@ -330,6 +344,9 @@ export function memory() {
       if (r) r.hub = b.id;
       if (open) b.open = r ? r.id : null;
       return { hub: true, room: !!r };
+    },
+    async make1(key) {
+      return [...hubs.values()].some(x => x.key === key) ? 'ok' : 'none';
     },
     async told(hub, room) {
       hubs.get(hub).told = room;

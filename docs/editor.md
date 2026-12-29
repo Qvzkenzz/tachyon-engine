@@ -58,7 +58,7 @@ Values at the top show up in the Inspector, and the comment sets their limits. T
 
 ## Working with an AI
 
-Every AI gets the same seven tools (AI apps outside the editor also get `games`: list your games, open one, or make a new one):
+Every AI gets the same eight tools (AI apps outside the editor also get `games`: list your games, open one, or make a new one):
 
 | Tool | What it does |
 |---|---|
@@ -67,6 +67,7 @@ Every AI gets the same seven tools (AI apps outside the editor also get `games`:
 | `code` | Writes or edits one script |
 | `try` | Plays the game at high speed by script and reports what happened |
 | `look` | Takes a picture |
+| `blender` | Makes a detailed 3D model, by running a script in Blender without its window |
 | `undo` | Takes its own changes back |
 | `help` | Reads the manual |
 
@@ -81,6 +82,8 @@ claude mcp add --transport http tachyon http://127.0.0.1:4747/mcp --header "Auth
 Only programs on your computer that have the key can use it.
 
 **On the web.** The same menu makes one private address for all your games that works in any AI that takes a remote MCP server. Changes show up in the open editor at once. AIs work on the game you have open, and follow you when you open another one. Whoever has the address can change your games, so treat it like a password. "Turn off" ends it. Playing and taking pictures needs the editor open.
+
+**3D models with Blender.** An AI can write a Blender script, and the finished model lands in Assets. In the desktop app it uses the free [Blender](https://www.blender.org) on your computer (4.2 or newer): turn it on under Connect an AI app. On the web it runs on a server with a daily limit, and needs the AI link. Scripts can't use files or the internet: they are checked first, and on the web each one also runs on a machine of its own that is thrown away. The check on your own computer is not a perfect wall, so only turn it on for an AI you trust.
 
 **Inside the editor.** Press AI and use your own key for Claude, ChatGPT, Gemini, or any server that speaks the OpenAI way, such as Ollama.
 

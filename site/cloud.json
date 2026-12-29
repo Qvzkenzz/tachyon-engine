@@ -2,5 +2,6 @@
   "api": "https://cknhpxaasursaavgwxnt.supabase.co/functions/v1/tachyon",
   "live": "https://cknhpxaasursaavgwxnt.supabase.co",
   "key": "sb_publishable_06-A9X41NotD12SfuMGnMA_od0WIAVu",
-  "link": "https://cknhpxaasursaavgwxnt.supabase.co/functions/v1/tachyon/mcp/"
+  "link": "https://cknhpxaasursaavgwxnt.supabase.co/functions/v1/tachyon/mcp/",
+  "blender": "https://tachyon-engine.vercel.app/api/blender/"
 }

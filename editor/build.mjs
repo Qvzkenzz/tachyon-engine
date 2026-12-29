@@ -44,6 +44,13 @@ await go('cloud/supabase.js', E + '/cloud/dist/index.js', { format: 'esm', platf
 for (const f of ['editor.html', 'editor.css', 'play.html', 'editor.webmanifest', 'editor-font.woff2']) copy(`${E}/ui/${f}`, S + f);
 for (const f of ['icon-192.png', 'icon-512.png']) copy(`${E}/ui/icons/${f}`, S + f);
 if (fs.existsSync(E + '/ui/start')) for (const f of fs.readdirSync(E + '/ui/start')) copy(`${E}/ui/start/${f}`, `${S}start/${f}`);
+fs.mkdirSync(S + 'api', { recursive: true });
+fs.writeFileSync(
+  S + 'api/_run.js',
+  '// Made from editor/blender/run.py by editor/build.mjs\nexport default ' +
+    JSON.stringify(fs.readFileSync(E + '/blender/run.py', 'utf8')) +
+    ';\n',
+);
 copy(R + '/docs/third-party-editor.txt', S + 'editor-licences.txt');
 const mark = createHash('sha256');
 for (const f of ['editor.html', 'editor.css', 'editor.js', 'play.js', 'tachyon.min.js'])

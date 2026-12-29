@@ -43,7 +43,7 @@ const api = async (path, body) => {
   return j;
 };
 // One link covers every game in this editor. The server is told which game is open, and AI apps then work on that one
-const myKey = () => pref.get('ailink', null)?.key || null,
+export const myKey = () => pref.get('ailink', null)?.key || null,
   gone = () => {
     pref.set('ailink', false);
     L = null;
@@ -330,6 +330,13 @@ function shutSocket() {
     }
   }
 }
+async function sent() {
+  for (let i = 0; i < 40 && L?.base && diff(L.base, S.doc).length; i++) {
+    clearTimeout(timer);
+    push();
+    await wait(150);
+  }
+}
 let working = false,
   rang = false; // somebody asked while the last job was being finished
 async function jobs() {
@@ -346,6 +353,7 @@ async function jobs() {
         break;
       }
       const a = r.job.name === 'games' ? await games(r.job.args) : await runTool(r.job.name, r.job.args, context({ who: 'AI' }));
+      if (r.job.name === 'blender') await sent(); // the AI's next change needs to find the new model online
       if (r.job.name === 'games') await attaching; // the link has to be on the new game before the AI goes on
       await api('/done', {
         edit,
@@ -428,7 +436,7 @@ export async function linkBox() {
             'p',
             'An AI app you already use can see the game you have open, change it, play it and take pictures of it. Open another game and it works on that one. Every change is checked first, and you can undo it.',
           ),
-          ...(desk ? await here() : []),
+          ...(desk ? [...(await here()), ...(await local())] : []),
           ...(desk && !c ? [] : online(c)),
         ],
       );
@@ -497,6 +505,44 @@ export async function linkBox() {
           ]
         : []),
     ];
+  };
+  const local = async () => {
+    // the Blender on this computer
+    const b = await desk.blender(),
+      go = async o => {
+        await desk.blender(o).catch(e => toast(e.message));
+        paint();
+      };
+    return [
+      h(
+        'label',
+        { style: 'display:flex;gap:12px;align-items:center;font-weight:650' },
+        h('input.sw', {
+          type: 'checkbox',
+          role: 'switch',
+          checked: b.on && b.found,
+          disabled: !b.found,
+          'aria-label': 'Let AIs make 3D models with Blender',
+          onchange: e => go({ on: e.target.checked }),
+        }),
+        'Let AIs make 3D models with Blender',
+      ),
+      h(
+        'p',
+        { style: 'color:var(--dim)' },
+        b.found
+          ? `Uses Blender ${b.version} on this computer, without opening its window. It runs scripts that the AI writes. They are checked first, but only turn this on for an AI you trust.`
+          : b.why || 'Blender was not found on this computer. It is free, from blender.org. Version 4.2 or newer is needed.',
+      ),
+      b.found
+        ? null
+        : h(
+            'button.btn',
+            { type: 'button', style: 'justify-self:start', onclick: () => go({ pick: true }) },
+            icon('folder', 16),
+            'Find Blender myself',
+          ),
+    ].filter(Boolean);
   };
   const online = c => {
     if (!c)
