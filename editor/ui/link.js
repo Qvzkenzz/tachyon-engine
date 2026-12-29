@@ -1,10 +1,11 @@
 // Letting other AI apps edit this game over MCP. In the desktop app they talk to a small server on this computer.
 // On the web they talk to an online one, which keeps a copy of the game and passes changes along as they happen.
-import { h, icon, dialog, toast, fill } from './dom.js';
+import { h, icon, dialog, toast, fill, pref } from './dom.js';
 import { S, on, emit, commit, store } from './store.js';
 import { diff, patch } from '../core/doc.js';
-import { runTool } from '../core/tools.js';
+import { runTool, writes, moved, inGame } from '../core/tools.js';
 import { context, b64 } from './ai.js';
+import { games } from './hub.js';
 
 const desk = window.desk || null;
 let cloud;
@@ -41,59 +42,150 @@ const api = async (path, body) => {
   if (!r.ok) throw Object.assign(new Error(j?.error || `The server answered with error ${r.status}`), { status: r.status });
   return j;
 };
+// One link covers every game in this editor. The server is told which game is open, and AI apps then work on that one
+const myKey = () => pref.get('ailink', null)?.key || null,
+  gone = () => {
+    pref.set('ailink', false);
+    L = null;
+    emit('link', false);
+    toast('The AI link has been turned off');
+  };
+let attaching = Promise.resolve();
+const attach = () => (attaching = attaching.then(join, join));
 export async function linkOn() {
-  const r = await api('/new', { doc: S.doc, space: S.space });
-  L = { room: r.room, key: r.key, edit: r.edit, rev: r.rev, base: S.doc };
-  await keepLink();
-  hear();
-  emit('link', true);
-  return L;
+  const { key } = await api('/hub', {});
+  pref.set('ailink', { key });
+  await attach();
+  if (!L) throw new Error(why || 'The link could not be made. Try again');
 }
-export async function linkOff(forget) {
-  if (!L) return;
-  const l = L;
+// the same link in a second browser or on another device
+export async function linkUse(address) {
+  const key = /([a-z2-9]{32})\/?$/.exec(String(address).trim())?.[1];
+  if (!key || !(await api('/open', { key, edit: null })).hub) throw new Error('No link was found at this address');
+  pref.set('ailink', { key });
+  await attach();
+}
+export async function linkOff() {
+  const key = myKey();
   clearTimeout(timer);
-  if (forget) await api('/end', {}).catch(() => {});
+  await api('/stop', { key });
   shutSocket();
   L = null;
-  if (forget) {
-    S.link = null;
-    await store().save(S.id, S.doc, { link: null });
-  }
-  void l;
+  pref.set('ailink', false);
+  await keepLink();
   emit('link', false);
 }
 const keepLink = async () => {
-  S.link = { room: L.room, key: L.key, edit: L.edit };
+  S.link = L && { room: L.room, key: L.key, edit: L.edit, rev: L.rev };
   await store().save(S.id, S.doc, { link: S.link });
 };
-on('project', async () => {
-  shutSocket();
-  L = null;
-  emit('link', false);
-  const k = S.link,
-    id = S.id;
-  if (!k || (desk && !k)) return;
+const synced = rev => {
+  L.rev = rev;
+  if (S.link) S.link.rev = rev;
+};
+async function older() {
+  // links used to be for one game. The address somebody already gave to an AI app becomes the one for all games
+  if (pref.get('ailink', null) !== null) return null;
+  const k = S.link?.key ? S.link : (await store().list()).find(p => p.link?.key)?.link;
+  if (!k) return null;
   try {
-    const l = (L = { ...k, rev: 0, base: null }),
-      r = await api('/pull', { rev: -1 });
-    if (S.id !== id || L !== l) return;
-    const list = diff(r.doc, S.doc);
-    L.base = r.doc;
-    L.rev = r.rev;
-    if (list.length && r.when > (S.opened || 0) && r.by === 'ai')
-      take([{ list: diff(S.doc, r.doc), why: 'Changes made while you were away' }], r.rev, r.doc);
-    else push();
+    const { key } = await api('/hub', { key: k.key, edit: k.edit });
+    pref.set('ailink', { key });
+    return key;
+  } catch {
+    return null;
+  }
+}
+let why = '';
+async function join() {
+  // put the open game under the link
+  const id = S.id,
+    here = () => S.id === id;
+  why = '';
+  if (!S.doc || L || !(await cloudInfo())) return;
+  let key = null;
+  try {
+    key = myKey() || (await older());
+    if (!key || !here()) return;
+    if (S.link?.edit) {
+      const k = S.link,
+        o = await api('/open', { key, edit: k.edit });
+      if (!here()) return;
+      if (!o.hub) return gone();
+      if (o.room) {
+        const r = await api('/pull', { edit: k.edit, rev: -1 }),
+          missed = k.rev && r.rev > k.rev ? await api('/pull', { edit: k.edit, rev: k.rev }) : null;
+        if (!here()) return;
+        // what AIs did while this game was closed goes on top of what is here
+        const now = missed
+          ? missed.doc
+            ? r.doc
+            : missed.edits.filter(e => e.by === 'ai' && e.rev <= r.rev).reduce((d, e) => patch(d, e.list), S.doc)
+          : !k.rev && r.by === 'ai'
+            ? r.doc
+            : S.doc;
+        L = { ...k, rev: 0, base: r.doc };
+        synced(r.rev);
+        if (diff(S.doc, now).length) {
+          commit(now, { label: 'AI: Changes made while you were away' });
+          emit('aichange', {});
+        }
+        push();
+      }
+    }
+    if (!L) {
+      const doc = S.doc,
+        r = await api('/new', { key, doc, space: S.space });
+      if (!here()) return;
+      await api('/open', { key, edit: r.edit });
+      if (!here()) return;
+      L = { room: r.room, key: r.key, edit: r.edit, rev: r.rev, base: doc };
+      await keepLink();
+      push();
+    }
     hear();
     emit('link', true);
   } catch (e) {
-    L = null;
-    if (e.status === 404) {
-      S.link = null;
+    if (!here()) return;
+    why = e.message;
+    if (e.status === 404) return gone();
+    if (e.status) {
+      // this game can't be linked, so AI apps must not go on changing the last one
+      toast('AI apps can not reach this game. ' + e.message);
+      if (key) api('/open', { key, edit: null }).catch(() => {});
     }
-    emit('link', false);
   }
+}
+on('project', () => {
+  clearTimeout(timer);
+  shutSocket();
+  L = null;
+  emit('link', false);
+  attach();
 });
+let told = 0;
+async function front() {
+  // this window is the one being used now
+  const key = myKey();
+  if (!S.doc || !key || Date.now() - told < 1500) return;
+  told = Date.now();
+  if (!L) return attach();
+  const l = L,
+    o = await api('/open', { key, edit: l.edit }).catch(() => null);
+  if (!o || L !== l) return;
+  if (!o.hub) {
+    shutSocket();
+    gone();
+  } else if (!o.room) again_();
+}
+function again_() {
+  // the copy online is gone, for example after a month without use: make a new one
+  shutSocket();
+  L = null;
+  S.link = null;
+  attach();
+}
+addEventListener('focus', front);
 let last = 0;
 on('doc', e => {
   if (L?.base && !e?.project) {
@@ -121,7 +213,7 @@ async function push() {
       if (L !== l) break;
       if (!r.missed?.length && !r.doc) {
         L.base = patch(L.base, list);
-        L.rev = r.rev;
+        synced(r.rev);
         continue;
       }
       const mine = diff(L.base, S.doc);
@@ -132,16 +224,13 @@ async function push() {
           list,
         );
       L.base = b;
-      L.rev = r.rev;
+      synced(r.rev);
       const now = patch(b, mine);
       if (diff(S.doc, now).length) commit(now, { label: 'AI: ' + (r.missed?.at(-1).why || 'Change') });
     }
   } catch (e) {
     if (e.status === 404) {
-      L = null;
-      S.link = null;
-      emit('link', false);
-      toast('The online link has ended. Turn it on again to go on');
+      again_();
     } else {
       const big = e.status === 413 || e.status === 507; // too big, or full: say so, and don't keep asking
       if (big) toast(e.message);
@@ -158,7 +247,7 @@ function take(edits, rev, full) {
   if (full) b = full;
   else for (const m of edits) b = patch(b, m.list);
   L.base = b;
-  L.rev = rev;
+  synced(rev);
   const now = mine.length && !full ? patch(b, mine) : b;
   if (diff(S.doc, now).length) {
     commit(now, { label: 'AI: ' + (edits.at(-1)?.why || 'Change') });
@@ -241,23 +330,39 @@ function shutSocket() {
     }
   }
 }
-let working = false;
+let working = false,
+  rang = false; // somebody asked while the last job was being finished
 async function jobs() {
+  rang = true;
   if (working || !L) return;
   working = true;
   try {
     for (;;) {
-      const r = await api('/jobs', {});
-      if (!r.job) break;
-      const a = await runTool(r.job.name, r.job.args, context({ who: 'AI' }));
-      await api('/done', { n: r.job.n, text: a.text, bad: !!a.bad, images: await Promise.all((a.images || []).slice(0, 4).map(b64)) });
+      rang = false;
+      const edit = L?.edit,
+        r = edit && (await api('/jobs', { edit }));
+      if (!r?.job) {
+        if (rang && L) continue;
+        break;
+      }
+      const a = r.job.name === 'games' ? await games(r.job.args) : await runTool(r.job.name, r.job.args, context({ who: 'AI' }));
+      if (r.job.name === 'games') await attaching; // the link has to be on the new game before the AI goes on
+      await api('/done', {
+        edit,
+        n: r.job.n,
+        text: a.text,
+        bad: !!a.bad,
+        images: await Promise.all((a.images || []).slice(0, 4).map(b64)),
+      });
     }
   } catch {
     /* the caller hears that it took too long */
   }
   working = false;
+  if (rang && L) setTimeout(jobs, 1000);
 }
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) front();
   if (!document.hidden && L) {
     if (!ws || ws.readyState > 1) hear();
     pull();
@@ -266,10 +371,19 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- the desktop app's own server ----------
+let seen = null; // the game the AI saw last
 if (desk)
   desk.onTool(async (name, args) => {
+    if (name === 'games') {
+      const r = await games(args);
+      seen = S.id;
+      return r;
+    }
     if (!S.doc) return { text: 'No game is open in the editor. Open one first.', bad: true };
-    const r = await runTool(name, args, context({ who: 'AI' }));
+    const before = seen;
+    if (name !== 'help') seen = S.id;
+    if (before && before !== S.id && writes(name, args)) return moved(S.doc.name);
+    const r = inGame(await runTool(name, args, context({ who: 'AI' })), S.doc.name, name, args);
     emit('mcp', name);
     return { text: r.text, bad: !!r.bad, images: await Promise.all((r.images || []).map(b64)) };
   });
@@ -312,7 +426,7 @@ export async function linkBox() {
         ...[
           h(
             'p',
-            'An AI app you already use can see this game, change it, play it and take pictures of it. Every change is checked first, and you can undo it.',
+            'An AI app you already use can see the game you have open, change it, play it and take pictures of it. Open another game and it works on that one. Every change is checked first, and you can undo it.',
           ),
           ...(desk ? await here() : []),
           ...(desk && !c ? [] : online(c)),
@@ -393,12 +507,12 @@ export async function linkBox() {
           'The online link is not switched on for this copy of the editor. The desktop app can connect AI apps on your computer without it, and Copy and paste works with any AI.',
         ),
       ];
-    if (!L)
+    if (!myKey())
       return [
         step(
           desk
             ? 'For AIs that are not on this computer, like Claude or ChatGPT in the browser:'
-            : 'This makes a private address for this game. Anyone who has it can change the game, so only give it to your own AI.',
+            : 'This makes one private address for all your games. Games you open are copied online so the AI can reach them. Anyone who has the address can change them, so only give it to your own AI.',
           h(
             'button.btn.main',
             {
@@ -421,9 +535,39 @@ export async function linkBox() {
             icon('link', 16),
             'Make the link',
           ),
+          h(
+            'details',
+            h('summary', { style: 'color:var(--dim);cursor:pointer' }, 'I already have a link from another device'),
+            (() => {
+              const i = h('input', { placeholder: 'Paste the address', 'aria-label': 'Address of your link' }),
+                note = h('p');
+              return h(
+                'div',
+                { style: 'display:grid;gap:8px;margin-top:8px' },
+                h(
+                  'div.keyline',
+                  i,
+                  h(
+                    'button.btn',
+                    {
+                      type: 'button',
+                      onclick: () =>
+                        linkUse(i.value)
+                          .then(paint)
+                          .catch(e => {
+                            note.textContent = e.message;
+                          }),
+                    },
+                    'Use it',
+                  ),
+                ),
+                note,
+              );
+            })(),
+          ),
         ),
       ];
-    const url = c.link + L.key;
+    const url = c.link + myKey();
     return [
       step(desk ? 'For AIs that are not on this computer:' : 'Your private address:', copyLine(url)),
       h('p', h('b', 'Claude: '), 'Settings, Connectors, Add custom connector. Paste the address and leave the rest empty.'),
@@ -436,14 +580,16 @@ export async function linkBox() {
       h(
         'p',
         { style: 'color:var(--dim)' },
-        'Changes show up here as they happen. Playing the game and taking pictures needs this page open.',
+        L
+          ? 'It works on the game you have open, and changes show up here as they happen. Playing the game and taking pictures needs this page open.'
+          : 'This game is not connected right now. ' + why,
       ),
       h(
         'button.mb',
         {
           type: 'button',
           onclick: async () => {
-            await linkOff(true);
+            await linkOff().catch(e => toast(e.message));
             paint();
           },
         },

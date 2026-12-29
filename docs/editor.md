@@ -58,7 +58,7 @@ Values at the top show up in the Inspector, and the comment sets their limits. T
 
 ## Working with an AI
 
-Every AI gets the same seven tools:
+Every AI gets the same seven tools (AI apps outside the editor also get `games`: list your games, open one, or make a new one):
 
 | Tool | What it does |
 |---|---|
@@ -80,7 +80,7 @@ claude mcp add --transport http tachyon http://127.0.0.1:4747/mcp --header "Auth
 
 Only programs on your computer that have the key can use it.
 
-**On the web.** The same menu makes a private address that works in any AI that takes a remote MCP server. Changes show up in the open editor at once. Whoever has the address can change that game, so treat it like a password. "Turn off" ends it. Playing and taking pictures needs the editor open.
+**On the web.** The same menu makes one private address for all your games that works in any AI that takes a remote MCP server. Changes show up in the open editor at once. AIs work on the game you have open, and follow you when you open another one. Whoever has the address can change your games, so treat it like a password. "Turn off" ends it. Playing and taking pictures needs the editor open.
 
 **Inside the editor.** Press AI and use your own key for Claude, ChatGPT, Gemini, or any server that speaks the OpenAI way, such as Ollama.
 

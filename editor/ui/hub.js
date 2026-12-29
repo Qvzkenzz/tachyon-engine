@@ -239,14 +239,60 @@ export async function openGame(id) {
     return false;
   }
 }
-export async function fresh(k) {
+export async function fresh(k, name) {
   const T = TEMPLATES[k],
-    doc = T ? build(k) : newDoc(),
+    doc = name ? { ...(T ? build(k) : newDoc()), name } : T ? build(k) : newDoc(),
     id = desk ? await store().fresh(doc.name) : newId();
   if (!id) return;
   await enter(id, doc, { fresh: true });
   closeHub();
   emit('fresh', k);
+}
+// the "games" tool: what an AI app uses to see your games, open one or make a new one
+export async function games(a = {}) {
+  const say = (text, bad) => ({ text, ...(bad ? { bad } : {}) }),
+    list = await store().list(),
+    same = (x, y) => String(x).trim().toLowerCase() === String(y).trim().toLowerCase(),
+    kinds = Object.keys(TEMPLATES),
+    all = () =>
+      list.length
+        ? `Games: ${list
+            .slice(0, 60)
+            .map(p => `"${p.name}"`)
+            .join(', ')}`
+        : 'There are no games yet';
+  if (a.open) {
+    const l = list.filter(p => same(p.name, a.open) || p.id === a.open);
+    if (!l.length) return say(`There is no game "${a.open}".\n${all()}`, true);
+    if (S.id === l[0].id && S.doc) {
+      closeHub();
+      return say(`"${l[0].name}" is open already.`);
+    }
+    if (S.doc) await keepPicture();
+    if (!(await openGame(l[0].id))) return say(`"${l[0].name}" could not be opened.`, true);
+    return say(
+      `Opened "${S.doc.name}".${l.length > 1 ? ` There are ${l.length} games with this name, and this is the one that was changed last.` : ''} The other tools work on it now.`,
+    );
+  }
+  if (a.new) {
+    const k = kinds.find(k => same(k, a.from || 'Empty 3D'));
+    if (!k) return say(`There is no start called "${a.from}". There are: ${kinds.join(', ')}`, true);
+    if (S.doc) await keepPicture();
+    await fresh(k, String(a.new).trim().slice(0, 60));
+    return say(`Made "${S.doc.name}" from ${k} and opened it. The other tools work on it now.`);
+  }
+  return say(
+    [
+      S.doc ? `Open now: "${S.doc.name}"` : 'No game is open',
+      ...(list.length
+        ? [
+            'Games:',
+            ...list.slice(0, 60).map(p => `- ${p.name}${p.id === S.id ? ' (open)' : `, last changed ${ago(p.updated).toLowerCase()}`}`),
+          ]
+        : ['There are no games yet']),
+      `A new game can start from: ${kinds.join(', ')}`,
+    ].join('\n'),
+  );
 }
 let pt = 0;
 export async function keepPicture() {
