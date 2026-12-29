@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>20,000 fish</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script type="module">
+// One plain function moves them all on the graphics chip.
+import { create } from '../tachyon.js';
+
+const app = await create({ sky: { sun: [40, 60], tint: '#7fd0ff' } });
+app.fog(0.02, { color: '#1c7ea6' });
+app.look({ saturation: 1.2 });
+
+const fish = app.many('cone', 20000, (o, i) => {
+  o.ring = 6 + Math.random() * 26;       // your own numbers, kept for each fish
+  o.start = Math.random() * 6.28;
+  o.high = (Math.random() - 0.5) * 16;
+  o.speed = 0.15 + Math.random() * 0.25;
+  o.size = [0.22, 0.7, 0.1];
+  o.color = ['#ff7a4d', '#ffd24d', '#ffffff', '#34c3b5'][i % 4];
+}, { rough: 0.3 });
+
+fish.update((o, t, dt, v) => {
+  const a = o.start + t * o.speed, wide = o.ring + Math.sin(a * 3 + o.high) * v.wave;
+  o.x = Math.cos(a) * wide;
+  o.z = Math.sin(a) * wide;
+  o.y = o.high + Math.sin(a * 5 + o.i) * 0.6;
+  o.turnZ = -1.57;                       // nose forward
+  o.turnY = -a - 1.57;
+}, { values: { wave: 3 } });
+
+app.ui.slider('Wave', { at: 'bottom', min: 0, max: 12, value: 3, change: wave => fish.set({ wave }) });
+app.camera.orbit([0, 0, 0], { distance: 44, tilt: 0.25, auto: 0.06 });
+</script>
+</body>
+</html>

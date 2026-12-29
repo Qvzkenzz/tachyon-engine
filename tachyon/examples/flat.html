@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>2D game</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script type="module">
+// Catch the stars. Shapes, text, tweens and touch, with no 3D at all.
+import { create } from '../tachyon.js';
+
+const app = await create();
+app.background = '#12384a';
+const W = () => app.width, H = () => app.height;
+
+const basket = app.rect({ x: W() / 2, y: H() - 60, w: 110, h: 30, radius: 15, color: '#ff5a36', color2: '#ff8a5c', shadow: 18 });
+const score = app.text('0', { x: W() / 2, y: 60, size: 64, weight: 900 });
+let points = 0, lives = 3, stars = [];
+const hearts = app.text('♥♥♥', { x: 24, y: 34, size: 26, align: 'left', color: '#ff8a8a' });
+
+app.input.on('move', p => { basket.x = p.x; });
+app.input.on('down', p => { basket.x = p.x; });
+
+function drop() {
+  const s = app.circle({ x: 30 + Math.random() * (W() - 60), y: -20, r: 14, color: '#ffd24d', border: 3, borderColor: '#fff' });
+  s.fall = 160 + points * 6;
+  stars.push(s);
+}
+const stop = app.every(0.8, drop);
+
+app.update(dt => {
+  basket.x += app.input.move.x * 600 * dt;
+  for (const s of [...stars]) {
+    s.y += s.fall * dt;
+    const caught = Math.abs(s.x - basket.x) < 66 && Math.abs(s.y - basket.y) < 24;
+    if (!caught && s.y < H() + 20) continue;
+    stars = stars.filter(q => q !== s);
+    if (caught) {
+      score.text = String(++points); app.sfx('coin', { vary: 0.1 });
+      app.tween(s, { scale: 2.4, alpha: 0 }, { time: 0.25, done: () => s.remove() });
+      score.scale = 1.4; app.tween(score, { scale: 1 }, { time: 0.4, ease: 'elastic' });
+    } else {
+      s.remove(); hearts.text = '♥'.repeat(--lives); app.sfx('lose', { volume: 0.4 });
+      if (!lives) { stop(); stars.forEach(q => q.remove()); stars = []; score.text = 'Game over\n' + points; }
+    }
+  }
+});
+</script>
+</body>
+</html>

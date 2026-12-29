@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Web engine speed index</title>
+<meta name="description" content="A bar chart ranking web game and graphics engines by speed: Tachyon, Three.js, Babylon.js, PlayCanvas, PixiJS and Phaser. Switch between tests, rules and whole-frame or app time, re-run the benchmark on your own device, and play with a live 3D and 2D demo of the Tachyon engine. White page with coloured vertical bars, like an AI model leaderboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#eef1f4);--dim:light-dark(#5b626b,#a0a8b2);--line:light-dark(#dfe3e8,#2a3038);--soft:light-dark(#f2f4f6,#191e25);
+--tachyon:light-dark(#257de0,#338ced);--three:light-dark(#f47230,#e76624);--babylon:light-dark(#00b894,#00a888);--playcanvas:light-dark(#f2a600,#d28e05);--pixi:light-dark(#ee7fac,#e24d8b);--phaser:light-dark(#008a17,#0aac23)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+section,header{max-width:1120px;margin:auto;padding:0 max(16px,4vw)}section{padding-block:clamp(32px,5vw,60px) 0}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:clamp(24px,3.4vw,32px);line-height:1.12;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 12px;max-width:66ch}.dim{color:var(--dim)}small,.small{font-size:14px;line-height:1.45}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--tachyon);outline-offset:2px}
+.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}.go:disabled{opacity:.5}
+.seg{display:flex;margin-top:6px;gap:4px;overflow-x:auto;scrollbar-width:none}.seg button{flex:none;border:0;background:none;color:var(--dim);font-weight:500;padding:0 12px}.seg button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{padding-top:clamp(24px,4vw,44px)}header>p:first-of-type{margin:10px 0 14px;font-size:17px}
+.bars{display:flex;align-items:flex-end;gap:clamp(8px,2.4vw,28px);height:clamp(300px,46vh,400px);margin-top:18px;border-bottom:2px solid var(--ink);padding-top:34px}
+.bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}
+.bar b{font-size:clamp(20px,4vw,32px);font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
+.bar i{display:block;min-height:3px;border-radius:4px 4px 0 0;transition:height .35s}
+.names{display:flex;gap:clamp(8px,2.4vw,28px);margin-top:8px}.names div{flex:1;overflow-wrap:normal;text-align:center;font-weight:700;font-size:clamp(13px,2.6vw,17px);line-height:1.25}.names small{display:block;font-weight:400;color:var(--dim);font-size:13px}
+#note{margin-top:14px}#src{display:none}
+</style>
+<header>
+<h1>Web engine speed index</h1>
+<p id="find"></p>
+<div class="seg" id="rules" role="group" aria-label="How every engine is set up"><button data-v="normal">Everyday code</button><button data-v="best">Expert settings</button><button data-v="shader">Hand-written shaders</button></div>
+<div class="seg" id="what" role="group" aria-label="What is timed"><button data-v="1">Whole frame</button><button data-v="0">App time only</button></div>
+<div class="seg" id="gpu" role="group" aria-label="Graphics system"><button data-v="any">Best of both</button><button data-v="WebGL">WebGL (iPads use this)</button><button data-v="WebGPU">WebGPU</button></div>
+<div class="seg" id="tests" role="group" aria-label="Test"></div>
+<div class="seg" id="src" role="group" aria-label="Whose results"><button data-v="cloud">Cloud computer</button><button data-v="device">This device</button></div>
+<div class="bars" id="bars" role="img"></div><div class="names" id="names"></div>
+<p class="small dim" id="note"></p>
+</header>
+
+<style>
+.run{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;background:var(--soft);border-radius:14px;padding:18px}.run div:first-child{flex:1 1 300px}.run p{margin:0}.run b{display:block;font-size:18px}
+#prog{height:6px;border-radius:3px;background:var(--line);margin-top:10px;overflow:hidden;display:none}#prog i{display:block;height:100%;width:0;background:var(--tachyon)}
+#host{height:0;overflow:hidden}
+</style>
+<section>
+<div class="run"><div><b>See if it holds on your device</b><p class="small dim" id="stat">Downloads the other engines (about 4 MB) and races them here, on your real graphics chip. Takes a few minutes and warms the device up.</p><div id="prog"><i></i></div></div><button class="go" id="run">Run the race here</button></div><div id="host" aria-hidden="true"></div>
+</section>
+
+<style>
+.stage{position:relative;aspect-ratio:16/10;max-height:640px;width:100%;border-radius:14px;overflow:hidden;background:#1b1720 url(poster.jpg) center/cover;margin-top:14px}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:10px}.ctl label{display:flex;align-items:center;gap:12px;flex:1 1 260px;min-height:44px}.ctl input{flex:1;accent-color:var(--tachyon);height:44px}.ctl output{font-weight:700;font-variant-numeric:tabular-nums;min-width:4.2em}
+#fps{font-variant-numeric:tabular-nums}
+</style>
+<section>
+<h2>This is Tachyon running live</h2>
+<p class="dim">Sunlight, soft shadows, a mirror ball, lamps and fog, with every block moving. Drag to look around, then push the slider up.</p>
+<div class="stage" id="stage"></div>
+<div class="ctl"><div class="seg" id="dim" role="group" aria-label="Demo"><button data-v="3d" aria-pressed="true">3D</button><button data-v="2d" aria-pressed="false">2D</button></div><label for="count"><span id="unit">Blocks</span><input type="range" id="count" min="2000" max="60000" step="1000" value="12000"><output id="cv">12,000</output></label><span id="fps" class="small dim"></span></div>
+</section>
+
+<style>
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:22px 30px;margin-top:18px}.why h3,.next h3{margin:0 0 4px;font-size:18px;line-height:1.25}.why p{margin:0}.why svg{width:100%;height:74px;display:block;margin-bottom:10px}
+</style>
+<section>
+<h2>Why it is fast</h2>
+<p class="dim">Most engines rebuild a to-do list for the graphics chip on every frame. On WebGPU, Tachyon hands the chip the whole world once, then only says what changed. On WebGL, which iPads and iPhones use, a small WebAssembly program does the same sorting, four things at a time.</p>
+<div class="why" id="why"></div>
+</section>
+
+<style>
+.next{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 48px;margin-top:14px}.next ul,.next ol{margin:6px 0 0;padding-left:20px}.next li{margin:5px 0}
+</style>
+<section>
+<h2>What changed since version 1.0</h2>
+<p class="dim">Both drawn with WebGL, the mode iPads and iPhones use. Same tests, same computer, same day. Milliseconds for each frame, less is better.</p>
+<div class="ba" id="ba"></div>
+</section>
+<style>.ba{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:26px 34px;margin-top:18px}.ba h3{margin:0 0 8px;font-size:17px}.ba div>span{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:10px;align-items:center;margin:5px 0;font-variant-numeric:tabular-nums}.ba em{font-style:normal;display:flex;gap:8px;align-items:center;white-space:nowrap}.ba i{display:block;height:20px;border-radius:0 4px 4px 0;background:var(--line);min-width:2px}.ba .n i{background:var(--tachyon)}.ba p{margin:8px 0 0;font-weight:700}</style>
+<section>
+<h2>Fastest is not the same as most proven</h2>
+<p class="dim">This index scores speed only. Three.js, Babylon.js and PlayCanvas have years of use in real products. Tachyon 2.0 is brand new.</p>
+<div class="next">
+<div><h3>Works today</h3><ul><li>3D and 2D together, on WebGPU or WebGL 2, in Chrome, Firefox and Safari’s engine</li><li>glTF models with skeletons and animation, sky light, soft shadows, custom materials</li><li>Bounced light, water, grass, weather, mirrors</li><li>Physics with characters, ragdolls and cars, path-finding, hordes</li><li>Multiplayer rooms, particles, sound, text, menus</li><li>Three.js projects, by changing one line</li><li>Touch, mouse, keyboard and gamepad</li><li>A visual editor, a guide, types and a sample game</li></ul></div>
+<div><h3>Not there yet</h3><ul><li>Testing this version on real phones and iPads</li><li>VR, split screen, and Draco or KTX2 compressed files</li><li>Hand-written Three.js shaders, which have to be rewritten</li><li>A big community, plug-ins and years of bug fixes</li></ul></div>
+</div>
+</section>
+
+<style>
+details{border-top:1px solid var(--line);margin-top:14px}summary{font-weight:700;min-height:48px;display:flex;align-items:center;cursor:pointer}summary::before{content:"+";width:22px;font-size:20px}details[open] summary::before{content:"–"}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}td,th{padding:8px 10px 8px 0;text-align:right;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}th{border:0;font-size:13px;color:var(--dim);vertical-align:bottom}td:first-child,th:first-child{text-align:left}tr.us td{font-weight:700}
+footer{height:60px}
+</style>
+<section>
+<h2>How the test works</h2>
+<ul id="jobs"></ul>
+<p>Every engine draws the same scene at the same size. I checked pictures from each one to be sure nothing was skipped. The score is 100 for the fastest and shrinks in proportion: twice as slow scores 50. The overall score is the geometric mean of the four tests.</p>
+<p><b>Whole frame</b> is the time until the picture is finished, which is what sets the frame rate. <b>App time</b> is how long the engine holds up your own code on each frame.</p>
+<p><b>Everyday code</b> is one ordinary object per thing, moved from JavaScript, the way most projects start. <b>Expert settings</b> adds each engine’s fastest built-in route: render bundles, BatchedMesh, instances, thin instances, snapshot mode, batch groups, Phaser’s sprite layer, and Tachyon’s <code>many().update()</code>. <b>Hand-written shaders</b> also lets rivals use custom graphics-chip code that I wrote for them, with the movement worked out on the chip. Tachyon stays on plain JavaScript in all three.</p>
+<p>Each engine may use WebGPU or WebGL, whichever wins. The crowd and sprite tests let rivals use instancing under every rule. Tachyon makes far-away shapes simpler, skips hidden things, draws near things first and leaves out the sides of a box you can’t see, because it does all that by itself. The others would need extra work to do the same.</p>
+<p>The cloud computer has no graphics card, so its processor does the drawing for every engine, through the same software. That makes the comparison even, but a real graphics chip could change the order. The race on your device settles that for your device.</p>
+<p><b>Inside Safari.</b> I also ran the everyday and expert tests in WebKit 26.6, the engine inside Safari, on the same computer. Tachyon came out 1.9 times as fast as Babylon.js, the next one. It lost one of the four tests there: with the huge crowd, PlayCanvas took 170 ms a frame, Three.js 192 and Tachyon 207.</p>
+<p>Not tested: Unity, Godot, Unreal and other engines that need their own export tools.</p>
+<details><summary>All the numbers, in milliseconds per frame</summary><div class="scroll"><table id="tab"></table></div></details>
+<p class="small dim" id="vers" style="margin-top:14px"></p>
+</section><footer></footer>
+
+<script type="module">
+{
+const DATA = /*DATA*/{}/*END*/;
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
+const NAME = { tachyon: 'Tachyon', three: 'Three.js', babylon: 'Babylon.js', playcanvas: 'PlayCanvas', pixi: 'PixiJS', phaser: 'Phaser' };
+const TEST = { still: ['Still world', '10,000 separate objects standing still while the camera moves'], moving: ['All moving', '10,000 separate objects, each moved and turned every frame'], crowd: ['Huge crowd', '100,000 copies of a box, all moving and turning'], sprites: ['2D sprites', '50,000 tinted, see-through sprites, all moving and turning'] };
+const OLD = /*OLD*/{}/*END2*/, S = { rules: 'best', test: 'all', src: 'cloud', what: '1', gpu: 'any' }; let device = null;
+const src = () => S.src === 'device' && device ? device : DATA;
+// fastest allowed mode of one engine in one test
+const pick = (e, t) => Object.entries(src()[t] || {}).filter(([k]) => k.split(' ')[0] === e && (S.gpu === 'any' || k.split(' ')[1] === S.gpu) && (S.rules === 'shader' || !k.includes('shader') && (S.rules === 'best' || !k.includes('batched')))).map(([k, v]) => ({ ms: v[+S.what], mode: k.split(' ')[1] + (e === 'tachyon' ? '' : { batched: ', best route', shader: ', own shader' }[k.split(' ')[2]] || '') })).sort((a, b) => a.ms - b.ms)[0];
+function scores(t) {
+  if (t !== 'all') { const r = Object.keys(NAME).map(e => ({ e, ...pick(e, t) })).filter(x => x.ms), best = Math.min(...r.map(x => x.ms)); return r.map(x => ({ ...x, s: 100 * best / x.ms })).sort((a, b) => b.s - a.s); }
+  const all = Object.keys(TEST).map(scores); return Object.keys(NAME).filter(e => all.every(l => l.some(x => x.e === e))).map(e => ({ e, s: Math.exp(all.reduce((a, l) => a + Math.log(l.find(x => x.e === e).s), 0) / 4) })).sort((a, b) => b.s - a.s);
+}
+const f1 = v => v >= 99.95 ? '100' : v >= 10 ? v.toFixed(0) : v.toFixed(1), ms = v => v < 10 ? v.toFixed(2) : v.toFixed(1);
+function draw() {
+  const r = scores(S.test);
+  $('bars').innerHTML = r.map(x => `<div class="bar"><b>${f1(x.s)}</b><i style="height:${Math.max(.8, x.s * .9)}%;background:var(--${x.e})"></i></div>`).join('');
+  $('bars').setAttribute('aria-label', r.map(x => `${NAME[x.e]} ${f1(x.s)}`).join(', '));
+  $('names').innerHTML = r.map(x => `<div>${NAME[x.e].replace('yC', 'y<wbr>C').replace('n.js', 'n<wbr>.js')}${x.ms ? `<small>${ms(x.ms)} ms</small><small>${x.mode}</small>` : ''}</div>`).join('') || '<div>No results for this one yet</div>';
+  $('note').textContent = (S.test === 'all' ? 'Speed across four tests, higher is better. PixiJS and Phaser are 2D only, so they appear under 2D sprites.' : TEST[S.test][1] + '. Higher is better.') + (S.src === 'device' ? ' Measured on this device.' : ' /*WHEN*/ Gaps under about 10% are too close to call.');
+  for (const id of ['rules', 'tests', 'src', 'what', 'gpu']) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === S[id === 'tests' ? 'test' : id]);
+  const keep = { ...S }, lead = (rules, what) => { Object.assign(S, { rules, what, test: 'all' }); const l = scores('all'); Object.assign(S, keep); return l; }, L = ['normal', 'best', 'shader'].map(r => lead(r, S.what)), say = l => { const v = l[0].s / l[1].s; return `${v >= 1.95 ? v.toFixed(1) + '×' : Math.round((v - 1) * 100) + '%'} ahead of ${NAME[l[1].e]}`; };
+  if (L.every(l => l.length > 1)) { const same = L.every(l => l[0].e === 'tachyon'), w = (S.what === '1' ? 'whole frames' : 'app time') + (S.gpu === 'any' ? '' : ' with ' + S.gpu); $('find').textContent = same ? `On ${w}, Tachyon is ${say(L[0])} with everyday code, ${say(L[1])} with expert settings, and ${say(L[2])} when rivals get hand-written shaders.` : `On ${w}, ${['everyday code', 'expert settings', 'hand-written shaders'].map((n, i) => `with ${n} ${NAME[L[i][0].e]} is ${say(L[i])}`).join(', ')}.`; }
+  const rows = {}; for (const t in TEST) for (const k in src()[t] || {}) (rows[k] ||= {})[t] = src()[t][k][+S.what];
+  $('tab').innerHTML = `<tr><th>Engine and mode</th>${Object.values(TEST).map(t => `<th>${t[0]}</th>`).join('')}</tr>` + Object.entries(rows).map(([k, v]) => { const [e, ...m] = k.split(' '); return `<tr class="${e === 'tachyon' ? 'us' : ''}"><td>${NAME[e]}, ${esc(m.join(' ').replace('batched', e === 'tachyon' ? 'with many()' : 'best route').replace('shader', 'own shader'))}</td>${Object.keys(TEST).map(t => `<td>${v[t] ? ms(v[t]) : '–'}</td>`).join('')}</tr>`; }).join('');
+}
+$('tests').innerHTML = `<button data-v="all">Overall</button>` + Object.entries(TEST).map(([k, v]) => `<button data-v="${k}">${v[0]}</button>`).join('');
+$('jobs').innerHTML = Object.values(TEST).map(t => `<li><b>${t[0]}:</b> ${t[1][0].toLowerCase() + t[1].slice(1)}</li>`).join('');
+for (const id of ['rules', 'tests', 'src', 'what', 'gpu']) $(id).onclick = e => { const v = e.target.dataset?.v; if (v) { S[id === 'tests' ? 'test' : id] = v; draw(); } };
+draw();
+$('ba').innerHTML = Object.entries(TEST).map(([t, [n]]) => { const a = OLD[t], b = Object.entries(DATA[t]).filter(([k]) => k.startsWith('tachyon WebGL')).map(x => x[1]), r = [['App time', a[0], Math.min(...b.map(x => x[0]))], ['Whole frame', a[1], Math.min(...b.map(x => x[1]))]]; return `<div><h3>${n}</h3>${r.map(([l, o, w]) => { const m = Math.max(o, w), x = o / w, line = (c, v) => `<span class="${c}">${c ? '2.0' : '1.0'}<em><i style="width:${Math.max(2, v / m * 62)}%"></i>${v < 10 ? v.toFixed(2) : Math.round(v)}</em></span>`; return `<div class="small dim">${l}</div>${line('', o)}${line('n', w)}<p class="small">${x >= 1.95 ? x.toFixed(1) + '× faster' : x >= 1.05 ? Math.round((x - 1) * 100) + '% faster' : x > .95 ? 'about the same' : Math.round((1 / x - 1) * 100) + '% slower'}</p>`; }).join('')}</div>`; }).join('');
+
+// ---- how it works ----
+const box = (x, y, w, h, c, o = 1) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="var(--${c})" opacity="${o}"/>`;
+$('why').innerHTML = [
+  ['One flat list', 'Objects are rows of plain numbers packed side by side, not thousands of separate JavaScript objects the browser has to chase.', Array.from({ length: 36 }, (_, i) => box(i % 12 * 20, 6 + (i / 12 | 0) * 21, 17, 17, i % 12 < 3 ? 'tachyon' : i % 12 < 4 ? 'three' : 'babylon', i % 12 < 8 ? 1 : .35)).join('')],
+  ['Your code runs on the chip', 'You write a normal JavaScript function that moves one thing. Tachyon turns it into a chip program that moves all of them at once.', box(0, 24, 34, 24, 'tachyon') + [0, 1, 2, 3].map(r => [0, 1, 2, 3, 4, 5, 6, 7].map(c => box(84 + c * 19, r * 18 + 2, 16, 15, 'tachyon', .45 + (c + r) % 3 * .25)).join('')).join('') + '<path d="M42 36h30m-8-7l8 7-8 7" fill="none" stroke="var(--ink)" stroke-width="2.5"/>'],
+  ['It decides what to draw', 'The chip throws away everything off screen or hidden behind something else, then writes its own drawing orders. Your app never loops over the scene.', '<path d="M6 36L150 4v64z" fill="var(--soft)" stroke="var(--dim)"/>' + [[60, 30], [92, 22], [98, 44], [124, 32], [128, 52]].map(p => box(...p, 13, 13, 'tachyon')).join('') + [[30, 4], [34, 56], [172, 12], [190, 46], [214, 26]].map(p => box(...p, 13, 13, 'dim', .35)).join('')],
+  ['Orders recorded once', 'Drawing commands are saved and replayed. Drawing 100,000 things costs your app about the same as drawing 100.', '<path d="M0 8L236 8" stroke="var(--line)"/><path d="M0 68L236 4" stroke="var(--three)" stroke-width="4" fill="none"/><path d="M0 68L236 62" stroke="var(--tachyon)" stroke-width="4" fill="none"/><text x="100" y="22" font-size="13" text-anchor="end" fill="var(--ink)">object by object</text><text x="236" y="54" font-size="13" text-anchor="end" fill="var(--ink)">recorded</text>'],
+].map(([h, p, s]) => `<div><svg viewBox="0 0 240 74" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${s}</svg><h3>${h}</h3><p class="dim">${p}</p></div>`).join('');
+
+// ---- live demo ----
+let D, live = null, mode = '3d', seen = false, racing = false, wait, tick;
+const stage = $('stage'), fmt = n => (+n).toLocaleString('en-GB'), rest = () => { if (live?.app) seen ? live.app.start() : live.app.stop(); };
+async function start() {
+  const my = live = { stop() { this.dead = true; this.app?.destroy(); this.cv?.remove(); } }; clearInterval(tick);
+  try {
+    D ||= await import('./demo.js'); if (my.dead) return; const cv = my.cv = document.createElement('canvas'); stage.append(cv); const app = await D.demo(cv, mode, +$('count').value); if (my.dead) return app.destroy(); my.app = app; rest();
+    tick = setInterval(() => { if (seen && app.frames > 30) $('fps').textContent = `${Math.round(app.fps)} frames a second, ${app.cost.toFixed(2)} ms of app time each`; }, 700);
+  } catch (x) { console.error(x); my.cv?.remove(); $('fps').textContent = 'This browser has neither WebGPU nor WebGL 2, so this is a still picture.'; }
+}
+const restart = () => { if (racing) return; live?.stop(); $('fps').textContent = ''; start(); };
+$('dim').onclick = e => { const v = e.target.dataset?.v; if (!v || v === mode) return; mode = v; for (const b of $('dim').children) b.setAttribute('aria-pressed', b.dataset.v === v); const c = $('count'), d3 = v === '3d'; c.max = d3 ? 60000 : 200000; c.min = d3 ? 2000 : 10000; c.value = d3 ? 12000 : 50000; $('unit').textContent = d3 ? 'Blocks' : 'Sprites'; $('cv').textContent = fmt(c.value); restart(); };
+$('count').oninput = () => { $('cv').textContent = fmt($('count').value); clearTimeout(wait); wait = setTimeout(restart, 250); };
+new IntersectionObserver(l => { seen = l[0].isIntersecting; if (seen && !live && !racing) start(); else rest(); }, { rootMargin: '100px' }).observe(stage);
+
+// ---- race on this device ----
+$('run').onclick = async () => {
+  if (racing) { racing = false; return; } racing = true; $('run').textContent = 'Stop'; $('prog').style.display = 'block'; live?.stop(); live = null;
+  const out = {}, bad = []; let B, done = 0;
+  try {
+    B = await import('./bench.js'); const jobs = [];
+    for (const [e, x] of Object.entries(B.ENGINES)) for (const m of Object.keys(x.modes)) for (const t of x.tests) if (e !== 'old' && B.has(e, m, t)) jobs.push([e, m, t]);
+    for (const [e, m, t] of jobs) {
+      if (!racing) break; $('stat').textContent = `${NAME[e]}, ${m}: ${TEST[t][0].toLowerCase()} (${done + 1} of ${jobs.length})`; await new Promise(r => setTimeout(r, 30));
+      try { const r = await Promise.race([B.onDevice(e, m, t, B.TESTS[t].n, $('host')), new Promise((_, no) => setTimeout(() => no(new Error('took too long')), 45000))]); (out[t] ||= {})[e + ' ' + m] = [r.js, r.whole]; } catch (x) { bad.push(`${NAME[e]} ${m}`); }
+      $('prog').firstChild.style.width = 100 * ++done / jobs.length + '%';
+    }
+  } catch (x) { bad.push('the benchmark itself'); }
+  $('host').replaceChildren(); $('prog').style.display = 'none'; $('run').textContent = 'Run it again'; const full = racing; racing = false;
+  if (Object.keys(out).length) { device = out; S.src = 'device'; S.what = '1'; $('src').style.display = 'flex'; if (!scores('all').length) S.test = Object.keys(out)[0]; draw(); const miss = [...new Set(bad)]; $('stat').textContent = (full ? 'Done.' : 'Stopped early.') + ' The chart above now shows this device.' + (miss.length ? ` These could not run here: ${miss.join(', ')}.` : ''); scrollTo({ top: 0, behavior: 'smooth' }); }
+  else $('stat').textContent = 'Nothing could run here. The race needs a browser with WebGPU or WebGL 2.';
+  if (seen && !live) start();
+};
+$('vers').textContent = 'Versions: Tachyon 2.0.0, Three.js 0.188.0, Babylon.js 9.40.0, PlayCanvas 2.25.0, PixiJS 8.24.0, Phaser 4.3.0.';
+}
+</script>
+</body></html>

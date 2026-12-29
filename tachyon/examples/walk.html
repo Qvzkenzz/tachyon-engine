@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Walk and jump</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script type="module">
+// A character with physics, a follow camera and touch controls.
+import { create } from '../tachyon.js';
+
+const app = await create({ sky: { sun: [24, 130], haze: 1.2 }, physics: { gravity: -20 } });
+app.ground({ size: 600, color: '#e2bf8f', rough: 1, body: 'fixed' });
+
+const hero = app.capsule({ at: [0, 1, 8], tall: 2, size: 0.8, color: '#12a59d', coat: 1 });
+const legs = app.physics.walker(hero, { jump: 9 });
+
+for (let i = 0; i < 9; i++) app.box({
+  at: [Math.sin(i * 0.9) * 4, 0.4 + i * 0.8, 2 - i * 2.4], size: [3, 0.6, 3], bevel: 0.12,
+  color: i % 2 ? '#fff1dc' : '#ff5a36', body: 'fixed',
+});
+for (let i = 0; i < 14; i++) app.box({ at: [6 + i % 4, 0.5 + (i >> 2), 3], size: 0.96, round: 0.06, color: '#ffc02e', body: true });
+
+app.camera.follow(hero, { distance: 8, height: 4, drag: true });
+app.ui.stick();
+app.ui.key('jump', { label: 'Jump' });
+app.ui.text('WASD or stick to walk, Space to jump', { at: 'top' });
+hero.on('land', speed => app.burst('dust', [hero.x, hero.y - 0.8, hero.z]));
+
+app.update(() => {
+  const [x, z] = app.camera.relative();
+  legs.move = [x * 6, z * 6];
+  if (x || z) hero.turnY = Math.atan2(x, z);
+  if (app.input.pressed('jump')) { legs.jump(); app.sfx('jump'); }
+  if (hero.y < -10) hero.at(0, 2, 8);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Tachyon example</title>
+<meta name="claude:search" content="Runs one short Tachyon engine example, sent by the Learn section of the Tachyon page.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap" rel="stylesheet">
+<style>html,body{height:100%;margin:0;overflow:hidden;background:#1b2a33}:root{--ty-font:Archivo,system-ui,sans-serif}#err{position:fixed;inset:auto 0 0;margin:0;padding:12px 14px;background:#7a1c10;color:#fff;font:14px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;display:none;z-index:9}</style>
+<script type="importmap">{"imports":{"tachyon":"./tachyon.min.js","tachyon-three":"./tachyon-three.js","three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
+</head><body><pre id="err" role="alert"></pre>
+<script>
+{
+  const err = document.getElementById('err'), show = m => { err.style.display = 'block'; err.textContent = String(m).replace(/^Uncaught (in promise )?/, ''); };
+  addEventListener('error', e => { if (e.message) show(e.message); }); addEventListener('unhandledrejection', e => show(e.reason?.message || e.reason));
+  let ran = false; addEventListener('message', e => { if (e.source !== parent || ran || typeof e.data?.code !== 'string') return; ran = true; const s = document.createElement('script'); s.type = 'module'; s.textContent = e.data.code; document.body.append(s); });
+  parent.postMessage({ tachyon: 'ready' }, '*');
+}
+</script>
+</body></html>

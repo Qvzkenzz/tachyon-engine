@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Endless road</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script type="module">
+// Pieces of world appear ahead and vanish behind, for ever.
+import { create, noise } from '../tachyon.js';
+
+const app = await create({ sky: 'sunset' });
+app.fog(0.009);
+const car = app.box({ size: [1.8, 0.7, 3.8], bevel: 0.25, color: '#ff5a36', coat: 1 });
+car.add(app.box({ size: [1.5, 0.6, 1.8], bevel: 0.2, color: '#1f2937', rough: 0.2 }), 0, 0.55, -0.1);
+app.trail(car, { at: [-0.7, 0, -1.9], color: '#ff3020', width: 0.12, time: 0.35 });
+app.trail(car, { at: [0.7, 0, -1.9], color: '#ff3020', width: 0.12, time: 0.35 });
+
+app.endless({
+  size: 60, around: car, far: 4, line: 'z',
+  make(piece) {
+    piece.ground({ color: '#c08a5a', y: -0.05 });
+    piece.box({ at: [30, 0, 30], size: [9, 0.1, 60], color: '#3a3f47', rough: 0.9 });
+    for (let i = 0; i < 6; i++) piece.box({ at: [30, 0.06, i * 10 + 3], size: [0.2, 0.02, 4], color: 'white' });
+    for (let i = 0; i < 14; i++) {
+      const x = piece.random() * 60, tall = 2 + piece.random() * 9;
+      if (Math.abs(x - 30) < 8) continue;
+      piece.cone({ at: [x, tall / 2 - 0.3, piece.random() * 60], size: [tall * 0.8, tall, tall * 0.8], sides: 5, color: piece.random() > 0.5 ? '#a86a42' : '#d99a63' });
+    }
+  },
+});
+
+app.camera.follow(car, { distance: 8, height: 3.4, up: 1.2 });
+app.ui.stick();
+let speed = 0;
+app.update(dt => {
+  speed += (34 - speed) * dt * 0.4;
+  const steer = app.input.move.x;
+  car.x = Math.max(26.5, Math.min(33.5, (car.x || 30) - steer * dt * 9));
+  car.z += speed * dt;
+  car.y = 0.6;
+  car.turnY = -steer * 0.12;
+});
+</script>
+</body>
+</html>

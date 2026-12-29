@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Not a game</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script type="module">
+// A product viewer. It only draws when something changes, to save battery.
+import { create } from '../tachyon.js';
+
+const app = await create({ sky: 'studio', lazy: true });
+app.ground({ size: 200, color: '#efece6', rough: 0.8 });
+
+// a lamp made from a turned outline, a pole and a bulb
+const shade = app.shape(app.shapes.lathe([[0.35, 2.75], [0.95, 1.95], [0.9, 1.93], [0.3, 2.7]], 64), { color: '#ff5a36', rough: 0.45, sides: 2 });
+app.cylinder({ at: [0, 1.35, 0], size: [0.07, 2.6, 0.07], metal: 1, rough: 0.25, color: '#d9b26a' });
+app.cylinder({ at: [0, 0.05, 0], size: [1.1, 0.1, 1.1], metal: 1, rough: 0.3, color: '#d9b26a' });
+const bulb = app.sphere({ at: [0, 2.15, 0], size: 0.36, color: '#fff', glow: '#ffcf8a', glowPower: 2 });
+const light = app.light({ x: 0, y: 2, z: 0, color: '#ffc27a', power: 14, radius: 7 });
+
+const panel = app.ui.panel({ at: 'bottom', style: 'flex-direction:row;flex-wrap:wrap;justify-content:center' });
+for (const [name, color] of [['Coral', '#ff5a36'], ['Teal', '#12a59d'], ['Ink', '#22303a'], ['Cream', '#f4e6cf']])
+  panel.button(name, () => app.tween(shade, { color }, 0.4), { back: color, color: name === 'Cream' ? '#222' : '#fff' });
+panel.toggle('Light on', { value: true, change: on => { light.on = on; bulb.paint({ glowPower: on ? 2 : 0 }); app.wake(); } });
+
+app.camera.fov = 40;
+app.camera.orbit([0, 1.3, 0], { distance: 7, tilt: 0.2, yaw: 0.5, low: 0.02, high: 1.2 });
+</script>
+</body>
+</html>

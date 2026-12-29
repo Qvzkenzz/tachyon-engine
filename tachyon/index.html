@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My first scene</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script type="module">
+import { create } from './tachyon.js';
+
+const app = await create({ sky: 'morning' });
+app.ground({ size: 600, color: '#9cbf73', rough: 1 });
+
+const box = app.box({ at: [0, 1, 0], size: 1.6, round: 0.1, color: '#ff5a36' });
+box.on('tap', () => {
+  app.tween(box, { y: 3 }, { time: 0.35, yoyo: true });
+  app.burst('stars', box);
+  app.sfx('boing');
+});
+
+app.camera.orbit([0, 1, 0], { distance: 9, tilt: 0.35, yaw: 0.5 });
+app.update(dt => { box.turnY += dt; });
+</script>
+</body>
+</html>

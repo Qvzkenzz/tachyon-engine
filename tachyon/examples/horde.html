@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Horde</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script type="module">
+// A thousand walkers find their way round the walls to you.
+import { create } from '../tachyon.js';
+
+const app = await create({ sky: { sun: [14, 60], haze: 2 } });
+app.ground({ size: 90, color: '#b39f7c', rough: 1 });
+for (let i = 0; i < 26; i++) app.box({
+  at: [Math.sin(i * 2.4) * (7 + i), 1.2, Math.cos(i * 2.4) * (7 + i)], size: [6, 2.4, 0.8],
+  turnY: i * 1.3, color: i % 3 ? '#8d6a52' : '#a9744f',
+});
+app.nav();                                      // works out where can be walked
+
+const hero = app.player({ speed: 6, look: { shirt: '#ff5a36' }, camera: { distance: 11, height: 8 } });
+const undead = app.person({ skin: '#94b86b', shirt: '#4b5563', trousers: '#3b2f2f', hair: '#1f2937' });
+
+const horde = app.horde(undead, 1000, (s, i) => {
+  const [x, y, z] = app.ways.random();
+  s.x = x; s.y = y; s.z = z; s.speed = 1.5 + Math.random() * 1.5;
+}, { play: 'walk', radius: 0.35 }).chase(hero);
+
+const count = app.ui.text('', { at: 'top', size: 22, weight: 800 });
+app.input.on('tap', () => blast());
+app.ui.key('blast', { label: 'Blast' });
+const blast = () => {
+  for (const i of horde.near(hero, 5)) horde.kill(i);
+  app.burst('sparks', [hero.x, 1, hero.z], { count: 60 });
+  app.camera.shake(0.4);
+  app.sfx('explosion');
+};
+app.update(() => {
+  if (app.input.pressed('blast') || app.input.pressed('e')) blast();
+  count.set(horde.alive + ' left. Tap or press E to blast');
+});
+</script>
+</body>
+</html>

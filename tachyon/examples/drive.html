@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drive a car</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script type="module">
+// Suspension, steering and things to crash into.
+import { create } from '../tachyon.js';
+
+const app = await create({ sky: 'day', physics: { gravity: -16 } });
+app.ground({ size: 900, color: '#6f7b83', rough: 0.95, body: 'fixed', surface: s => {
+  if (Math.abs(s.x % 10) < 0.12 || Math.abs(s.z % 10) < 0.12) { s.r = 0.75; s.g = 0.78; s.b = 0.8; }
+} });
+
+const body = app.box({ at: [0, 1.2, 0], size: [1.8, 0.6, 3.8], bevel: 0.2, color: '#ff5a36', coat: 1, body: { mass: 900 } });
+body.add(app.box({ size: [1.5, 0.55, 1.8], bevel: 0.18, color: '#18242e', rough: 0.1 }), 0, 0.5, -0.2);
+const car = app.physics.car(body, { power: 34, radius: 0.42 });
+car.show(); // ready-made wheels, or give it a function that makes your own
+
+for (let i = 0; i < 40; i++) app.box({ at: [-3 + i % 8, 0.5 + (i >> 3), 24], size: 0.98, color: i % 2 ? '#ffc02e' : '#fff', body: { mass: 20 } });
+app.box({ at: [0, 0.6, 46], size: [8, 0.4, 14], turnX: -0.22, color: '#12a59d', body: 'fixed' });
+
+app.camera.follow(body, { distance: 9, height: 3.6, smooth: 5 });
+app.ui.stick();
+app.ui.key('run', { label: 'Drift' });
+const speed = app.ui.text('0', { at: 'top right', size: 34 });
+
+app.update(() => {
+  const { x, y } = app.input.move;
+  car.drive(y, x, app.input.down('space') ? 1 : 0, app.input.down('run') ? 1 : 0);
+  speed.set(Math.round(Math.abs(car.speed) * 3.6) + ' km/h');
+  if (body.y < -5) body.at(0, 2, 0);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Play together</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script type="module">
+// Open this example in a second tab, and you both show up.
+import { create } from '../tachyon.js';
+
+const app = await create({ sky: 'day' });
+app.ground({ size: 60, color: '#94b86a', rough: 1 });
+for (let i = 0; i < 12; i++) app.box({ at: [Math.sin(i) * 14, 0.75, Math.cos(i) * 14], size: 1.5, round: 0.1, color: '#ffc02e' });
+
+// Without an address, rooms join tabs of this browser. For friends anywhere, add your Supabase project:
+// app.join('beach', { supabase: { url: 'https://....supabase.co', key: 'your public key' } })
+const room = await app.join('beach', { name: 'Player ' + Math.floor(Math.random() * 90 + 10) });
+const color = 'hsl(' + Math.floor(Math.random() * 360) + ' 75% 50%)';
+
+room.show('hero', (player, data) => {              // how someone else looks here
+  const them = app.add(app.person({ shirt: data.color }), { play: 'idle' });
+  app.label(them, player.name, { above: 2.2 });
+  return them;
+});
+const me = app.player({ look: { shirt: color } });
+room.share(me, 'hero', { color });                 // everyone else sees me
+
+room.on('wave', (_, player) => app.ui.toast(player.name + ' waves'));
+app.ui.button('Wave', () => { me.act('wave'); room.send('wave'); }, { at: 'bottom' });
+const list = app.ui.text('', { at: 'top left' });
+app.update(() => list.set(room.count + ' here: ' + [room.me.name + ' (you)', ...[...room.players.values()].map(p => p.name)].join(', ')));
+</script>
+</body>
+</html>

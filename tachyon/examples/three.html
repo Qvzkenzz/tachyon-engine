@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Three.js scene</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script type="module">
+// Ordinary Three.js code. Only the line that makes the renderer is different.
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js';
+import { TachyonRenderer } from '../tachyon-three.js';
+
+// Was: const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new TachyonRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#9cc3d8');
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(9, 8, 13);
+camera.lookAt(0, 1, 0);
+
+scene.add(new THREE.HemisphereLight('#dcebff', '#7a6a55', 1.6));
+const sun = new THREE.DirectionalLight('#fff1d6', 3);
+sun.position.set(5, 9, 4);
+sun.castShadow = true;
+scene.add(sun);
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: '#8fb573' }));
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+
+// 1,600 separate meshes, each with its own geometry and material. Tachyon joins them up by itself.
+const boxes = [];
+for (let i = 0; i < 1600; i++) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 0.3 + Math.random(), 0.3),
+    new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(i / 1600, 0.7, 0.55) }));
+  mesh.position.set((i % 40 - 20) * 0.45, 0, (Math.floor(i / 40) - 20) * 0.45);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  boxes.push(mesh);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(ms => {
+  for (const b of boxes) b.position.y = 0.7 + Math.sin(ms / 500 + b.position.x + b.position.z) * 0.5;
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

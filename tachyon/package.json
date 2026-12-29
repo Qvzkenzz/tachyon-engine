@@ -1,0 +1,24 @@
+{
+  "name": "tachyon-web",
+  "version": "2.0.0",
+  "description": "A 2D and 3D engine for the web",
+  "type": "module",
+  "main": "tachyon.js",
+  "module": "tachyon.js",
+  "types": "tachyon.d.ts",
+  "exports": {
+    ".": {
+      "types": "./tachyon.d.ts",
+      "default": "./tachyon.js"
+    },
+    "./min": {
+      "types": "./tachyon.d.ts",
+      "default": "./tachyon.min.js"
+    },
+    "./three": {
+      "default": "./tachyon-three.js"
+    }
+  },
+  "license": "MIT",
+  "sideEffects": false
+}

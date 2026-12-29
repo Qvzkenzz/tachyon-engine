@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Write a material</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script type="module">
+// Change the numbers. The code runs for every pixel.
+import { create } from '../tachyon.js';
+
+const app = await create({ sky: 'studio' });
+
+app.sphere({
+  size: 3, detail: 120, color: 'white', rough: 0.25, coat: 1,
+  surface: (s, t) => {
+    const n = noise(s.x * 1.6, s.y * 1.6 + t * 0.2, s.z * 1.6);
+    const bands = Math.sin(n * 26);
+    if (bands > 0.2) { s.r = 1; s.g = 0.12; s.b = 0.04; }
+    else if (bands < -0.6) { s.r = 0.02; s.g = 0.32; s.b = 0.34; s.metal = 1; s.rough = 0.2; }
+  },
+  shape: (p, t) => {
+    const k = 1 + noise(p.x * 0.9, p.y * 0.9 + t * 0.3, p.z * 0.9) * 0.35;
+    p.x *= k; p.y *= k; p.z *= k;
+  },
+});
+
+app.ground({ size: 200, y: -2.2, color: '#e8e4dc', rough: 0.7 });
+app.camera.orbit([0, 0, 0], { distance: 8, tilt: 0.2, auto: 0.15 });
+</script>
+</body>
+</html>

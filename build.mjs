@@ -1,0 +1,4 @@
+import * as es from 'esbuild';import fs from 'fs';import z from 'zlib';fs.mkdirSync('dist',{recursive:true});
+const one=async(entry,out,min)=>{await es.build({entryPoints:[entry],bundle:true,format:'esm',outfile:out,minify:min,target:'es2022',legalComments:'inline',external:['./tachyon-mesh.js','./tachyon.js'],logLevel:'warning',charset:'utf8'});const b=fs.readFileSync(out);console.log(out.padEnd(28),(b.length/1024).toFixed(0)+' KB',(z.gzipSync(b,{level:9}).length/1024).toFixed(1)+' KB zipped')};
+await one('src/index.js','dist/tachyon.js',false);await one('src/index.js','dist/tachyon.min.js',true);await one('src/mesh-tools.js','dist/tachyon-mesh.js',true);await one('src/three.js','dist/tachyon-three.js',false);
+for(const d of ['2d','3d'])fs.copyFileSync(`node_modules/@dimforge/rapier${d}-compat/dist/rapier.mjs`,`dist/rapier${d}.js`);

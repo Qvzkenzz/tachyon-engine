@@ -1,0 +1,17 @@
+# Tachyon
+
+> A 2D and 3D engine for the web, written in plain JavaScript modules. One import, no build step. Draws with WebGPU or WebGL 2.
+
+Start with `import { create } from './tachyon.js'` and `const app = await create({ sky: 'morning' })`. Everything hangs off `app`.
+
+## Docs
+
+- [Rules for AI agents](AGENTS.md): which call to use for what, and the mistakes to avoid. Read this first.
+- [Guide](GUIDE.md): every option, with short examples
+- [Types](tachyon.d.ts): every name and argument
+
+## Examples
+
+- [Examples](examples/): one short page for each idea, from bouncing shapes to a horde and a shared room
+- [Sky Marble](game/): a finished game
+- [Three.js projects](tachyon-three.js): runs a Three.js scene on Tachyon by changing one line
