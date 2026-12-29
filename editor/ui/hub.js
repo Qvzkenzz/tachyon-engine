@@ -314,6 +314,24 @@ export async function games(a = {}) {
             .map(p => `"${p.name}"`)
             .join(', ')}`
         : 'There are no games yet';
+  if (/^(https:\/\/|http:\/\/127\.0\.0\.1[:/])\S+$/.test(a.open || '')) {
+    // the address of a .tachyon file: a whole game with its models, pictures and sounds
+    let b;
+    try {
+      const r = await fetch(a.open, { credentials: 'omit' });
+      if (!r.ok) throw new Error(`the address answered with error ${r.status}`);
+      b = await r.blob();
+    } catch (e) {
+      return say(`The file could not be fetched: ${e.message}`, true);
+    }
+    if (b.size > 100e6) return say('That file is too big. The most is 100 MB.', true);
+    if (S.doc) await keepPicture();
+    if (!(await openProject(b))) return say('That is not a Tachyon game file.', true);
+    closeHub();
+    return say(
+      `Added "${S.doc.name}" to the games and opened it, with ${Object.keys(S.doc.files).length} files. The other tools work on it now.`,
+    );
+  }
   if (a.open) {
     const l = list.filter(p => same(p.name, a.open) || p.id === a.open);
     if (!l.length) return say(`There is no game "${a.open}".\n${all()}`, true);

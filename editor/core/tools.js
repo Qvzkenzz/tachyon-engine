@@ -111,7 +111,7 @@ export const GAMES = {
   description:
     'All the games in this editor, and which one is open. Every other tool works on the open game. With "open": opens another game. With "new": makes a new game and opens it. Only open or make a game when the user asks for that.',
   input: {
-    open: str('The name of the game to open'),
+    open: str('The name of the game to open, or the https address of a .tachyon file to add and open'),
     new: str('A name for a new game'),
     from: str('What the new game starts from. Call games with nothing given to see the choices. Empty 3D when left out'),
   },

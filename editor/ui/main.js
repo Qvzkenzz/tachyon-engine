@@ -38,7 +38,7 @@ import * as templates from '../core/templates.js';
 import { sculpt } from './brush.js';
 import { openAi, closeAi, aiOpen, aiInto } from './ai.js';
 import { linkBox, linked } from './link.js';
-import { hub, closeHub, openGame, hubOpen, logo, keepPicture } from './hub.js';
+import { hub, closeHub, openGame, hubOpen, logo, keepPicture, games } from './hub.js';
 import { account, canSignIn, signPage } from './account.js';
 import { getApp } from './get.js';
 import { exportBox, saveProject, openProject, versionBox, saveFile } from './files.js';
@@ -993,7 +993,7 @@ function onKey(e) {
 
 // ---------- start ----------
 export async function start() {
-  window.tachyon = { S, V, run, Play, view, enter, select, emit, open, hub, addThing, keepPicture, store, web, tryOut, templates, files }; // for the console, and for checks
+  window.tachyon = { S, V, run, Play, view, enter, select, emit, open, hub, addThing, keepPicture, store, web, tryOut, templates, files, games }; // for the console, and for checks
   if (pref.get('white', false)) document.documentElement.dataset.look = 'white';
   app = $('#app');
   fill(
