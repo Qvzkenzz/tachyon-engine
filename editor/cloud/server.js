@@ -2,7 +2,7 @@
 // change it through the same checked commands, and passes on what only an open editor can do: playing it and taking
 // pictures. It does not know where it runs: `store` keeps things and `shout` tells open editors that something happened.
 import { serve } from '../core/mcp.js';
-import { runTool } from '../core/tools.js';
+import { runTool, writes, moved, inGame } from '../core/tools.js';
 import { diff, patch, repair, spaceOf, isObj, viewOf } from '../core/doc.js';
 
 const MOST_AI = 90,
@@ -35,8 +35,9 @@ export function cloud({ store, shout, patience = 55000 }) {
       'access-control-max-age': '86400',
     },
     say = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...cors } });
+  const okKey = k => typeof k === 'string' && k.length >= 20 && k.length <= 80;
   const enter = async (key, side, doc) => {
-    if (typeof key !== 'string' || key.length < 20 || key.length > 80) throw new No(404, 'There is no game at this address');
+    if (!okKey(key)) throw new No(404, 'There is no game at this address');
     const r = await store.open(await hash(key), side, doc, side === 'ai' ? MOST_AI : MOST_EDITOR);
     if (!r) throw new No(404, 'There is no game at this address. The link may have been turned off');
     if (r.busy) throw new No(429, 'Too many calls in one minute. Wait a little');
@@ -50,6 +51,32 @@ export function cloud({ store, shout, patience = 55000 }) {
 
   // ---------- what the editor asks ----------
   const editor = {
+    // one link for every game in an editor. With the keys of an older link for one game, that address becomes this link
+    async hub(b, who) {
+      const old = okKey(b.key) && okKey(b.edit),
+        key = old ? b.key : secret(32);
+      if (
+        !(await store.hub({
+          id: crypto.randomUUID(),
+          key: await hash(key),
+          edit: old ? await hash(b.edit) : null,
+          who: await hash(who + 'tachyon'),
+        }))
+      )
+        throw old
+          ? new No(404, 'There is no game at this address')
+          : new No(429, 'No more links can be made right now. Try again in an hour');
+      return { key };
+    },
+    // which game is open right now. Without "edit": none
+    async open(b) {
+      if (!okKey(b.key)) return { hub: false, room: false };
+      return store.join(await hash(b.key), okKey(b.edit) ? await hash(b.edit) : null, true);
+    },
+    async stop(b) {
+      if (okKey(b.key)) await store.stop(await hash(b.key));
+      return { ok: true };
+    },
     async new(b, who) {
       const doc = doc3(b.doc),
         key = secret(32),
@@ -66,6 +93,10 @@ export function cloud({ store, shout, patience = 55000 }) {
         }))
       )
         throw new No(429, 'No more links can be made right now. Try again in an hour');
+      if (b.key !== undefined && !(okKey(b.key) && (await store.join(await hash(b.key), await hash(edit), false)).hub)) {
+        await store.end(room);
+        throw new No(404, 'This link has been turned off');
+      }
       return { room, key, edit, rev: 1 };
     },
     async pull(b) {
@@ -126,6 +157,18 @@ export function cloud({ store, shout, patience = 55000 }) {
     let last;
     for (let i = 0; i < 6; i++) {
       const r = await enter(key, 'ai', true);
+      if (name === 'help') return runTool(name, args, {});
+      if (name === 'games') return games(key, r, args);
+      if (r.none)
+        return {
+          text: 'No game is open in the Tachyon editor right now, or the open one is too big for the online link. Ask the user to open a game there, then try again.',
+          bad: true,
+        };
+      if (r.hub && r.told !== r.id) {
+        await store.told(r.hub, r.id);
+        if (r.told && writes(name, args)) return moved(r.name);
+      }
+      const sign = o => (r.hub ? inGame(o, r.name, name, args) : o);
       let made = null;
       const forward = async (n, a) => live(r, n, a),
         ctx = {
@@ -144,12 +187,12 @@ export function cloud({ store, shout, patience = 55000 }) {
             return `Took back ${l.length} ${l.length === 1 ? 'change' : 'changes'}.`;
           },
         };
-      if (name === 'try' || name === 'look') return forward(name, args);
+      if (name === 'try' || name === 'look') return sign(await forward(name, args));
       const out = await runTool(name, args, ctx);
-      if (!made) return out;
+      if (!made) return sign(out);
       doc3(made.doc);
       const list = diff(r.doc, made.doc);
-      if (!list.length) return out;
+      if (!list.length) return sign(out);
       const rev = await store.swap(r.id, r.rev, {
         doc: made.doc,
         space: made.space,
@@ -162,12 +205,36 @@ export function cloud({ store, shout, patience = 55000 }) {
       if (rev) {
         if (made.undone) await store.undone(r.id, made.undone);
         await shout(r.id, 'rev', { rev });
-        return out;
+        return sign(out);
       }
       last = out;
       await wait(40 + Math.random() * 120);
     }
     return { text: 'The user is changing the game at the same moment. Nothing was changed. Try once more.', bad: true, last };
+  }
+  async function games(key, r, args) {
+    if (!r.hub)
+      return {
+        text: 'This is an older link that is for one game only. Ask the user to open the Tachyon editor again: it then works for all games.',
+        bad: true,
+      };
+    const asks = isObj(args) && (args.open || args.new),
+      out = r.none ? null : await live(r, 'games', args);
+    if (out && !out.away) {
+      // the AI asked for this game itself, so it knows which one is open
+      const now = await enter(key, 'ai', false);
+      if (now.id && now.told !== now.id) await store.told(now.hub, now.id);
+      return out;
+    }
+    if (asks)
+      return {
+        text: 'The editor is not open right now, so no other game can be opened. Ask the user to open the Tachyon editor.',
+        bad: true,
+      };
+    const l = await store.names(r.hub);
+    return {
+      text: `The editor is not open right now.${r.name ? ` The last open game was "${r.name}", and changes go there.` : ''}${l.length ? ` Games opened lately: ${l.join(', ')}.` : ''}`,
+    };
   }
   async function live(r, name, args) {
     // only an open editor can do this
@@ -183,11 +250,14 @@ export function cloud({ store, shout, patience = 55000 }) {
         return j.result;
       }
       const s = Date.now() - t;
-      if ((j?.state === 'new' && s > 9000) || !j)
+      if ((j?.state === 'new' && s > 9000) || !j) {
+        await store.drop(r.id, n).catch(() => {}); // or it would still happen when the editor opens later
         return {
           text: 'The editor is not open right now, so the game can not be played or photographed. Everything else still works. Ask the user to open the game in the Tachyon editor, then try again.',
           bad: true,
+          away: true,
         };
+      }
       if (s > patience) return { text: 'The editor took too long to answer. Try fewer steps.', bad: true };
     }
   }
@@ -208,7 +278,7 @@ export function cloud({ store, shout, patience = 55000 }) {
                 return { text: e instanceof No ? e.message : 'Something went wrong on the server. Try again.', bad: true };
               }
             },
-            note: 'The user has this game open, or can open it, in the Tachyon editor in a web browser. They see each change as you make it.',
+            note: "You work on the game that is open in the Tachyon editor in the user's web browser, and they see each change as you make it. When they open another game, you work on that one from then on. Results say which game it was. Call games to see all of them.",
           },
         );
         return new Response(r.text || null, { status: r.status, headers: r.headers });
@@ -236,19 +306,49 @@ void viewOf;
 // everything kept in memory, for trying it out and for running your own small server
 export function memory() {
   const rooms = new Map(),
+    hubs = new Map(),
     edits = [],
     jobs = new Map();
   let n = 0;
   const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   return {
     rooms,
+    hubs,
     async make(r) {
       rooms.set(r.id, { ...copy(r), rev: 1, by: 'user', changed: Date.now(), calls: 0, at: 0 });
       return true;
     },
+    async hub(h) {
+      if (h.edit && ![...rooms.values()].some(r => r.key === h.key && r.edit === h.edit)) return false;
+      if (![...hubs.values()].some(x => x.key === h.key)) hubs.set(h.id, { id: h.id, key: h.key, open: null, told: null });
+      return true;
+    },
+    async join(key, edit, open) {
+      const b = [...hubs.values()].find(x => x.key === key),
+        r = edit && [...rooms.values()].find(r => r.edit === edit);
+      if (!b) return { hub: false, room: false };
+      if (r) r.hub = b.id;
+      if (open) b.open = r ? r.id : null;
+      return { hub: true, room: !!r };
+    },
+    async told(hub, room) {
+      hubs.get(hub).told = room;
+    },
+    async names(hub) {
+      return [...rooms.values()].filter(r => r.hub === hub).map(r => r.doc.name);
+    },
+    async stop(key) {
+      for (const r of [...rooms.values()]) if (r.key === key) rooms.delete(r.id);
+      for (const b of [...hubs.values()])
+        if (b.key === key) {
+          hubs.delete(b.id);
+          for (const r of [...rooms.values()]) if (r.hub === b.id) rooms.delete(r.id);
+        }
+    },
     async open(h, side, doc, most) {
-      const r = [...rooms.values()].find(r => (side === 'ai' ? r.key : r.edit) === h);
-      if (!r) return null;
+      const b = side === 'ai' ? [...hubs.values()].find(x => x.key === h) : null,
+        r = b ? rooms.get(b.open) : [...rooms.values()].find(r => (side === 'ai' ? r.key : r.edit) === h);
+      if (!r) return b ? { hub: b.id, none: true } : null;
       if (Date.now() - r.at > 60000) {
         r.at = Date.now();
         r.calls = 0;
@@ -261,6 +361,9 @@ export function memory() {
         by: r.by,
         changed: r.changed,
         busy: r.calls > most,
+        hub: b?.id ?? null,
+        told: b?.told ?? null,
+        name: r.doc.name,
         doc: doc ? copy(r.doc) : undefined,
       };
     },

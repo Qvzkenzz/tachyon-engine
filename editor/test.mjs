@@ -106,7 +106,7 @@ test('the MCP server answers new and old clients', async () => {
   assert.equal(a.result.protocolVersion, '2025-06-18');
   a = await answer({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }, { call });
   a = a.body || a;
-  assert.equal(a.result.tools.length, 7);
+  assert.equal(a.result.tools.length, 8);
 });
 test('the online link: a private address, and nothing without it', async () => {
   const h = cloud({ store: memory(), shout: async () => {}, patience: 50 }),
@@ -129,6 +129,24 @@ test('the online link: a private address, and nothing without it', async () => {
   assert.ok(!r.body.result.isError, JSON.stringify(r.body));
   r = await post('/pull', { edit: room.edit, rev: room.rev });
   assert.ok(r.body.edits.length === 1);
+  // one link for all games: it follows the open one, and holds back a change meant for the last one
+  const { key } = (await post('/hub', { key: room.key, edit: room.edit })).body,
+    two = (await post('/new', { key, doc: { ...newDoc(), name: 'Two' }, space: 'Main' })).body,
+    here = async k => (await post('/pull', { edit: k.edit, rev: -1 })).body.doc.scenes.Main.objects;
+  assert.equal(key, room.key);
+  assert.ok((await post('/open', { key, edit: room.edit })).body.room);
+  r = await say(key, 'change', { do: [{ remove: 'box' }] });
+  assert.ok(!r.body.result.isError && !(await here(room)).box);
+  await post('/open', { key, edit: two.edit });
+  r = await say(key, 'change', { do: [box] });
+  assert.ok(r.body.result.isError && /Two/.test(r.body.result.content[0].text) && !(await here(two)).box);
+  r = await say(key, 'change', { do: [box] });
+  assert.ok(!r.body.result.isError && (await here(two)).box && !(await here(room)).box);
+  await post('/open', { key, edit: null });
+  assert.ok((await say(key, 'change', { do: [box] })).body.result.isError);
+  assert.match((await say(key, 'games', {})).body.result.content[0].text, /Two/);
+  await post('/stop', { key });
+  assert.equal((await post('/pull', { edit: two.edit, rev: -1 })).status, 404);
   r = await say('wrongwrongwrongwrongwrong', 'see', {});
   assert.ok(r.body.error || r.body.result.isError || r.status >= 400);
 });

@@ -88,9 +88,33 @@ export const TOOLS = [
     input: { page: str('Which page') },
   },
 ];
+// only for AI apps outside the editor: they follow the game that is open, and can open another one
+export const GAMES = {
+  name: 'games',
+  title: 'Your games',
+  live: true,
+  description:
+    'All the games in this editor, and which one is open. Every other tool works on the open game. With "open": opens another game. With "new": makes a new game and opens it. Only open or make a game when the user asks for that.',
+  input: {
+    open: str('The name of the game to open'),
+    new: str('A name for a new game'),
+    from: str('What the new game starts from. Call games with nothing given to see the choices. Empty 3D when left out'),
+  },
+};
+// The user can open another game while an AI is working. The first change after that is held back, so that nothing meant
+// for one game ends up in another
+export const writes = (name, a) => name === 'change' || name === 'undo' || (name === 'code' && (a?.code !== undefined || !!a?.edit));
+export const moved = name => ({
+  text: `Nothing was changed, because the user has opened another game: "${name}" is open now. Call see to look at it. If the change is meant for this game, send it again. If it was meant for the other one, ask the user, or open that one with games.`,
+  bad: true,
+});
+export const inGame = (r, name, tool, a) =>
+  tool === 'help' || tool === 'games' || (tool === 'see' && !a?.what && !a?.find)
+    ? r
+    : { ...r, text: `${r.text}\n(In the game "${name}")` };
 export const schemaOf = t => ({ type: 'object', properties: t.input, ...(t.need ? { required: t.need } : {}) });
 export const forMcp = () =>
-  TOOLS.map(t => ({
+  [...TOOLS, GAMES].map(t => ({
     name: t.name,
     title: t.title,
     description: t.description,

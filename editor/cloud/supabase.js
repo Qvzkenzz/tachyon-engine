@@ -41,6 +41,15 @@ const store = {
       body: JSON.stringify({ state: 'done', result }),
     }),
   end: id => ask(`/rest/v1/tachyon_rooms?id=eq.${E(id)}`, { method: 'DELETE' }),
+  hub: h => rpc('hub', { p_id: h.id, p_key: h.key, p_edit: h.edit, p_who: h.who }),
+  join: (key, edit, open) => rpc('join', { p_key: key, p_edit: edit, p_open: open }),
+  told: (hub, room) => ask(`/rest/v1/tachyon_hubs?id=eq.${E(hub)}`, { method: 'PATCH', body: JSON.stringify({ told: room }) }),
+  names: async hub =>
+    (await ask(`/rest/v1/tachyon_rooms?hub=eq.${E(hub)}&order=used.desc&limit=100&select=name:doc->>name`)).map(r => r.name),
+  stop: async key => {
+    await ask(`/rest/v1/tachyon_hubs?key_hash=eq.${E(key)}`, { method: 'DELETE' });
+    await ask(`/rest/v1/tachyon_rooms?key_hash=eq.${E(key)}`, { method: 'DELETE' }); // the one game an older link was for
+  },
 };
 const shout = (room, event, payload) =>
     fetch(URL_ + '/realtime/v1/api/broadcast', {

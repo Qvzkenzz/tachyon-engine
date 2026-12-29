@@ -22,6 +22,17 @@ alter table public.tachyon_jobs enable row level security;
 revoke all on public.tachyon_rooms, public.tachyon_edits, public.tachyon_jobs from anon, authenticated;
 grant select, insert, update, delete on public.tachyon_rooms, public.tachyon_edits, public.tachyon_jobs to service_role;
 
+-- one link for all the games of one person. "open" is the game that is open in their editor, "told" the one their AI saw last
+create table if not exists public.tachyon_hubs (
+  id uuid primary key, key_hash text not null unique, open uuid, told uuid, made timestamptz not null default now(), used timestamptz not null default now(), who text
+);
+alter table public.tachyon_rooms add column if not exists hub uuid references public.tachyon_hubs on delete cascade;
+create index if not exists tachyon_rooms_hub on public.tachyon_rooms (hub);
+create index if not exists tachyon_hubs_who on public.tachyon_hubs (who, made);
+alter table public.tachyon_hubs enable row level security;
+revoke all on public.tachyon_hubs from anon, authenticated;
+grant select, insert, update, delete on public.tachyon_hubs to service_role;
+
 -- how much room all of this takes, in bytes
 create or replace function public.tachyon_size() returns bigint language sql stable set search_path = '' as $$
   select pg_total_relation_size('public.tachyon_rooms') + pg_total_relation_size('public.tachyon_edits') + pg_total_relation_size('public.tachyon_jobs')
@@ -29,12 +40,15 @@ $$;
 
 -- open a room by its key and count the call. More than p_most calls in a minute gives back a room with "busy" set
 create or replace function public.tachyon_open(p_hash text, p_side text, p_doc boolean, p_most integer) returns jsonb language plpgsql set search_path = '' as $$
-declare r public.tachyon_rooms;
+declare r public.tachyon_rooms; b public.tachyon_hubs;
 begin
+  if p_side = 'ai' then
+    update public.tachyon_hubs h set used = now() where h.key_hash = p_hash returning h.* into b;
+  end if;
   update public.tachyon_rooms t set used = now(), calls = case when t.calls_at < now() - interval '1 minute' then 1 else t.calls + 1 end, calls_at = case when t.calls_at < now() - interval '1 minute' then now() else t.calls_at end
-    where (p_side = 'ai' and t.key_hash = p_hash) or (p_side = 'editor' and t.edit_hash = p_hash) returning t.* into r;
-  if r.id is null then return null; end if;
-  return jsonb_build_object('id', r.id, 'rev', r.rev, 'space', r.space, 'by', r."by", 'changed', extract(epoch from r.changed) * 1000, 'busy', r.calls > p_most, 'doc', case when p_doc then r.doc end);
+    where (b.id is not null and t.id = b.open and t.hub = b.id) or (b.id is null and p_side = 'ai' and t.key_hash = p_hash) or (p_side = 'editor' and t.edit_hash = p_hash) returning t.* into r;
+  if r.id is null then return case when b.id is not null then jsonb_build_object('hub', b.id, 'none', true) end; end if;
+  return jsonb_build_object('id', r.id, 'rev', r.rev, 'space', r.space, 'by', r."by", 'changed', extract(epoch from r.changed) * 1000, 'busy', r.calls > p_most, 'hub', b.id, 'told', b.told, 'name', r.doc->>'name', 'doc', case when p_doc then r.doc end);
 end $$;
 
 -- save a change, but only when nobody else got there first. Gives the new number, 0 when somebody did, -1 when it is full.
@@ -58,10 +72,36 @@ create or replace function public.tachyon_new(p_id uuid, p_key text, p_edit text
 begin
   delete from public.tachyon_rooms where used < now() - interval '30 days';
   delete from public.tachyon_jobs where at < now() - interval '10 minutes';
-  if (select count(*) from public.tachyon_rooms where who = p_who and made > now() - interval '1 hour') >= 12
-    or (select count(*) from public.tachyon_rooms where made > now() - interval '1 hour') >= 150
+  if (select count(*) from public.tachyon_rooms where who = p_who and made > now() - interval '1 hour') >= 40
+    or (select count(*) from public.tachyon_rooms where made > now() - interval '1 hour') >= 400
     or (select count(*) from public.tachyon_rooms) >= 2000 or public.tachyon_size() > 150000000 then return false; end if;
   insert into public.tachyon_rooms (id, key_hash, edit_hash, doc, space, who) values (p_id, p_key, p_edit, p_doc, p_space, p_who); return true;
+end $$;
+
+-- a new link for all games. An older link for one game (p_edit is its editor key) can become one, so its address stays the same
+create or replace function public.tachyon_hub(p_id uuid, p_key text, p_edit text, p_who text) returns boolean language plpgsql set search_path = '' as $$
+begin
+  if p_edit is not null then
+    if not exists (select 1 from public.tachyon_rooms where key_hash = p_key and edit_hash = p_edit) then return false; end if;
+    if exists (select 1 from public.tachyon_hubs where key_hash = p_key) then return true; end if;
+  end if;
+  delete from public.tachyon_hubs where used < now() - interval '180 days';
+  if (select count(*) from public.tachyon_hubs where who = p_who and made > now() - interval '1 hour') >= 12
+    or (select count(*) from public.tachyon_hubs) >= 5000 then return false; end if;
+  insert into public.tachyon_hubs (id, key_hash, who) values (p_id, p_key, p_who); return true;
+end $$;
+
+-- put a game under a link, and with p_open say that it is the open one. No p_edit: no game is open
+create or replace function public.tachyon_join(p_key text, p_edit text, p_open boolean) returns jsonb language plpgsql set search_path = '' as $$
+declare h uuid; k uuid;
+begin
+  select id into h from public.tachyon_hubs where key_hash = p_key;
+  if h is null then return jsonb_build_object('hub', false, 'room', false); end if;
+  if p_edit is not null then
+    update public.tachyon_rooms set hub = h, used = now() where edit_hash = p_edit returning id into k;
+  end if;
+  if p_open then update public.tachyon_hubs set open = k, used = now() where id = h; end if;
+  return jsonb_build_object('hub', true, 'room', k is not null);
 end $$;
 
 -- something only an open editor can do, for the next open editor. 0 when too much is waiting already
@@ -77,5 +117,5 @@ end $$;
 create or replace function public.tachyon_take(p_room uuid) returns jsonb language sql set search_path = '' as $$
   update public.tachyon_jobs set state = 'taken' where n = (select n from public.tachyon_jobs where room = p_room and state = 'new' and at > now() - interval '2 minutes' order by n limit 1 for update skip locked) returning jsonb_build_object('n', n, 'name', name, 'args', args)
 $$;
-revoke all on function public.tachyon_open(text, text, boolean, integer), public.tachyon_swap(uuid, integer, jsonb, text, jsonb, jsonb, text, text), public.tachyon_new(uuid, text, text, jsonb, text, text), public.tachyon_take(uuid), public.tachyon_ask(uuid, text, jsonb), public.tachyon_size() from public, anon, authenticated;
-grant execute on function public.tachyon_open(text, text, boolean, integer), public.tachyon_swap(uuid, integer, jsonb, text, jsonb, jsonb, text, text), public.tachyon_new(uuid, text, text, jsonb, text, text), public.tachyon_take(uuid), public.tachyon_ask(uuid, text, jsonb), public.tachyon_size() to service_role;
+revoke all on function public.tachyon_open(text, text, boolean, integer), public.tachyon_swap(uuid, integer, jsonb, text, jsonb, jsonb, text, text), public.tachyon_new(uuid, text, text, jsonb, text, text), public.tachyon_take(uuid), public.tachyon_ask(uuid, text, jsonb), public.tachyon_size(), public.tachyon_hub(uuid, text, text, text), public.tachyon_join(text, text, boolean) from public, anon, authenticated;
+grant execute on function public.tachyon_open(text, text, boolean, integer), public.tachyon_swap(uuid, integer, jsonb, text, jsonb, jsonb, text, text), public.tachyon_new(uuid, text, text, jsonb, text, text), public.tachyon_take(uuid), public.tachyon_ask(uuid, text, jsonb), public.tachyon_size(), public.tachyon_hub(uuid, text, text, text), public.tachyon_join(text, text, boolean) to service_role;
