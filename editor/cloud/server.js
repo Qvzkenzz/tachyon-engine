@@ -13,21 +13,22 @@ export const hash = async s =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))]
     .map(b => b.toString(16).padStart(2, '0'))
     .join('');
-const secret = n => {
+export const secret = n => {
   const b = crypto.getRandomValues(new Uint8Array(n));
   let s = '';
   for (const v of b) s += 'abcdefghijkmnpqrstuvwxyz23456789'[v & 31];
   return s;
 };
 const full = () => new No(507, 'The online link is full right now. Try again later, or use the desktop app');
-class No extends Error {
+export class No extends Error {
   constructor(status, message) {
     super(message);
     this.status = status;
   }
 }
 
-export function cloud({ store, shout, patience = 55000 }) {
+// more: other things to answer, by name, like { account: { signin } }. off: tools that this server does not have
+export function cloud({ store, shout, patience = 55000, more = {}, off = [] }) {
   const cors = {
       'access-control-allow-origin': '*',
       'access-control-allow-methods': 'POST, OPTIONS',
@@ -75,6 +76,7 @@ export function cloud({ store, shout, patience = 55000 }) {
     },
     // may this link make one more 3D model today? Asked by the Blender server
     async make(b) {
+      if (off.includes('blender')) throw new No(503, 'Blender is not switched on here yet');
       const r = okKey(b.key) ? await store.make1(await hash(b.key)) : 'none';
       if (r === 'none') throw new No(404, 'This link has been turned off');
       if (r !== 'ok')
@@ -169,6 +171,7 @@ export function cloud({ store, shout, patience = 55000 }) {
   async function tool(key, name, args) {
     let last;
     for (let i = 0; i < 6; i++) {
+      if (off.includes(name)) return { text: `"${name}" is not switched on here.`, bad: true };
       const r = await enter(key, 'ai', true);
       if (name === 'help') return runTool(name, args, {});
       if (name === 'games') return games(key, r, args);
@@ -292,23 +295,26 @@ export function cloud({ store, shout, patience = 55000 }) {
                 return { text: e instanceof No ? e.message : 'Something went wrong on the server. Try again.', bad: true };
               }
             },
+            off,
             note: "You work on the game that is open in the Tachyon editor in the user's web browser, and they see each change as you make it. When they open another game, you work on that one from then on. Results say which game it was. Call games to see all of them.",
           },
         );
         return new Response(r.text || null, { status: r.status, headers: r.headers });
       }
       if (q.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-      const name = path.replace(/^\/|\/$/g, '');
-      if (q.method !== 'POST' || !Object.hasOwn(editor, name)) return say({ error: 'Not here' }, 404);
+      const [name, sub] = path.replace(/^\/|\/$/g, '').split('/'),
+        list = sub === undefined ? editor : Object.hasOwn(more, name) ? more[name] : {},
+        job = Object.hasOwn(list, sub ?? name) ? list[sub ?? name] : null;
+      if (q.method !== 'POST' || !job) return say({ error: 'Not here' }, 404);
       const t = await q.text();
-      if (t.length > BIG * 1.6) throw new No(413, 'This game is too big for the online link');
+      if (t.length > BIG * 1.6) throw new No(413, 'This game is too big to go online. Its files are fine, it is the scenes and scripts');
       let b;
       try {
         b = JSON.parse(t);
       } catch {
         throw new No(400, 'The body is not JSON');
       }
-      return say(await editor[name](b || {}, who || ''));
+      return say(await job(b || {}, who || ''));
     } catch (e) {
       if (!(e instanceof No)) console.error(e);
       return say({ error: e instanceof No ? e.message : 'Something went wrong on the server' }, e.status || 500);

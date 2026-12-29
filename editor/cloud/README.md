@@ -35,3 +35,13 @@ because that is where the game runs.
 - It suits you and a group of friends on a free plan. If many people use it, give it a project of its own.
 - Pictures, sounds and 3D models stay in the browser. AIs see their names and sizes, not the files.
 - To run it somewhere else, write another `store` and `shout` like the ones in `supabase.js`. `server.js` does the rest.
+
+## Accounts
+
+`accounts.sql` and `accounts.js` add sign-in and online saving to the web editor. Run `accounts.sql` after `schema.sql`, and add `"accounts": true` to `site/cloud.json`. Without that line the editor has no sign-in page.
+
+- Accounts are Tachyon's own tables. Nobody is added to Supabase's sign-in, so an account gives no access to other apps in the same project.
+- A name and a password, no email address. Passwords are kept as PBKDF2 hashes. A recovery code is shown once when the account is made, and resets a forgotten password.
+- Files go to a private bucket through signed addresses. The limits are 50 MB of files and 60 games for one person, 20 MB for one file, and 600 MB for everybody together. They are at the top of `accounts.js`.
+
+The `blender` tool is only offered to AI apps when the function has the setting `TACHYON_BLENDER` = `on`.

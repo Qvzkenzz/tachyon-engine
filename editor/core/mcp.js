@@ -22,11 +22,11 @@ const plain = h => {
 };
 
 // one message -> { status, body }. `call(name, args)` runs a tool and gives { text, images: [base64], bad }
-export async function answer(m, { call, header, note = '' }) {
+export async function answer(m, { call, header, note = '', off = [] }) {
   if (Array.isArray(m)) {
     const out = [];
     for (const q of m) {
-      const r = await answer(q, { call, header, note });
+      const r = await answer(q, { call, header, note, off });
       if (r.body) out.push(r.body);
     }
     return out.length ? { status: 200, body: out } : { status: 202, body: null };
@@ -71,7 +71,7 @@ export async function answer(m, { call, header, note = '' }) {
       keep = { ttlMs: 3600000, cacheScope: 'public' };
     if (m.method === 'server/discover')
       return full({ supportedVersions: [NOW, ...BEFORE], capabilities: { tools: {} }, instructions: guide, ...keep });
-    if (m.method === 'tools/list') return full({ tools: forMcp(), ...keep });
+    if (m.method === 'tools/list') return full({ tools: forMcp(off), ...keep });
     if (m.method === 'tools/call') return full(await run());
     return no(id, -32601, `Method not found: ${m.method}`, 404);
   }
@@ -87,7 +87,7 @@ export async function answer(m, { call, header, note = '' }) {
     case 'logging/setLevel':
       return ok(id, {});
     case 'tools/list':
-      return ok(id, { tools: forMcp() });
+      return ok(id, { tools: forMcp(off) });
     case 'tools/call':
       return ok(id, await run());
     case 'resources/list':

@@ -1,5 +1,6 @@
 // The online link on Supabase: an Edge Function next to three tables. See README.md in this folder for how to set it up.
 import { cloud } from './server.js';
+import { accounts } from './accounts.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL'),
   KEY = (() => {
@@ -58,7 +59,13 @@ const shout = (room, event, payload) =>
       headers: head,
       body: JSON.stringify({ messages: [{ topic: 'live-' + room, event, payload, private: false }] }),
     }).catch(e => console.error(e.message)),
-  handle = cloud({ store, shout });
+  // Blender needs its own server, so it is only offered when that has been set up
+  handle = cloud({
+    store,
+    shout,
+    more: { account: accounts({ ask, rpc }) },
+    off: Deno.env.get('TACHYON_BLENDER') === 'on' ? [] : ['blender'],
+  });
 Deno.serve(q =>
   handle(
     q,

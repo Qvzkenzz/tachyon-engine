@@ -129,14 +129,16 @@ export const inGame = (r, name, tool, a) =>
     ? r
     : { ...r, text: `${r.text}\n(In the game "${name}")` };
 export const schemaOf = t => ({ type: 'object', properties: t.input, ...(t.need ? { required: t.need } : {}) });
-export const forMcp = () =>
-  [...TOOLS, GAMES].map(t => ({
-    name: t.name,
-    title: t.title,
-    description: t.description,
-    inputSchema: schemaOf(t),
-    annotations: { title: t.title, readOnlyHint: !!t.reads, destructiveHint: false, openWorldHint: false },
-  }));
+export const forMcp = (off = []) =>
+  [...TOOLS, GAMES]
+    .filter(t => !off.includes(t.name))
+    .map(t => ({
+      name: t.name,
+      title: t.title,
+      description: t.description,
+      inputSchema: schemaOf(t),
+      annotations: { title: t.title, readOnlyHint: !!t.reads, destructiveHint: false, openWorldHint: false },
+    }));
 export { START };
 
 const list = v => {
